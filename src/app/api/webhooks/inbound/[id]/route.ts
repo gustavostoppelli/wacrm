@@ -5,6 +5,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { normalizePhone, looksLikePhoneNumber } from '@/lib/whatsapp/phone-utils'
 import { hashInboundWebhookToken, timingSafeHexEqual } from '@/lib/webhooks/inbound-tokens'
 import { parseInboundWebhookPayload } from '@/lib/webhooks/inbound-parse'
+import { planDealPlacement } from '@/lib/webhooks/advance-deal'
 import { resolveContactLanguage } from '@/lib/webhooks/language-tag'
 
 /**
@@ -135,16 +136,47 @@ async function processInboundWebhook(webhook: any, rawBody: unknown) {
       // one expects the automation itself to add a "Criar negócio"
       // step instead, so this stays silent to avoid a double deal.
       if (parsed.action === 'open' && webhook.pipeline_id && webhook.stage_id) {
-        const { data: existingOpen } = await admin
+        const { data: openDeals } = await admin
           .from('deals')
-          .select('id')
+          .select('id, stage_id')
           .eq('account_id', webhook.account_id)
           .eq('contact_id', contactId)
           .eq('status', 'open')
-          .limit(1)
-          .maybeSingle()
 
-        if (!existingOpen) {
+        const { data: pipelineStages } = await admin
+          .from('pipeline_stages')
+          .select('id, pipeline_id, position')
+          .eq('pipeline_id', webhook.pipeline_id)
+
+        // Stages of the deals' own pipelines are needed too, so a deal in
+        // another pipeline is recognized as such (and left alone).
+        const otherStageIds = (openDeals ?? [])
+          .map((d) => d.stage_id as string)
+          .filter((id) => !(pipelineStages ?? []).some((s) => s.id === id))
+        const { data: otherStages } = otherStageIds.length
+          ? await admin.from('pipeline_stages').select('id, pipeline_id, position').in('id', otherStageIds)
+          : { data: [] }
+
+        const placement = planDealPlacement(
+          (openDeals ?? []) as Array<{ id: string; stage_id: string }>,
+          [...(pipelineStages ?? []), ...(otherStages ?? [])] as Array<{
+            id: string
+            pipeline_id: string
+            position: number
+          }>,
+          { pipelineId: webhook.pipeline_id, stageId: webhook.stage_id },
+        )
+
+        if (placement.kind === 'advance') {
+          const { error: moveError } = await admin
+            .from('deals')
+            .update({ stage_id: webhook.stage_id, updated_at: new Date().toISOString() })
+            .eq('account_id', webhook.account_id)
+            .in('id', placement.dealIds)
+          if (moveError) {
+            console.error('[inbound-webhook] deal stage advance failed:', moveError)
+          }
+        } else if (placement.kind === 'create') {
           const { error: dealError } = await admin.from('deals').insert({
             account_id: webhook.account_id,
             user_id: webhook.user_id,
