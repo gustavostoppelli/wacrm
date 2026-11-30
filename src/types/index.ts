@@ -205,7 +205,13 @@ export interface Conversation {
    * looked up against the account's member list client-side, since
    * there's no direct FK from whatsapp_config to profiles to embed.
    */
-  whatsapp_channel?: { id: string; name: string | null; assigned_to: string | null } | null;
+  whatsapp_channel?: {
+    id: string;
+    name: string | null;
+    assigned_to: string | null;
+    /** 'meta' (Cloud API, 24h window applies) or 'uazapi' (QR code, no window). */
+    provider?: string | null;
+  } | null;
 }
 
 // ============================================================
