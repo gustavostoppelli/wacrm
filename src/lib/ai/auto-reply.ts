@@ -5,6 +5,7 @@ import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildLeadContextBlock } from './lead-context'
+import { mergeLeadNotes } from './lead-notes'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -500,9 +501,10 @@ async function recordMeetingScheduled(
 }
 
 /**
- * Writes a structured qualification summary into the deal's notes
- * (overwriting — the model is instructed to send the *cumulative*
- * summary each time, not a delta, so last-write-wins is correct).
+ * Writes a structured qualification summary into the deal's notes,
+ * MERGED with whatever the deal already has (see mergeLeadNotes): the
+ * model sends the cumulative summary each time, and fields it names
+ * update the matching line while the rest of the sheet is kept.
  * Same best-effort "no open deal yet" no-op as recordMeetingScheduled.
  */
 async function recordQualificationNotes(
@@ -512,7 +514,13 @@ async function recordQualificationNotes(
   const { accountId, contactId, notes, configOwnerUserId } = args
   const deal = await findOpenDealForContact(db, accountId, contactId, null, configOwnerUserId)
   if (!deal) return
-  await db.from('deals').update({ notes }).eq('id', deal.id)
+  // Mescla com a ficha que o negócio já tem (formulário, planilha), em vez de
+  // sobrescrever: o resumo da IA só cobre o que ela aprendeu na conversa.
+  const { data: current } = await db.from('deals').select('notes').eq('id', deal.id).maybeSingle()
+  await db
+    .from('deals')
+    .update({ notes: mergeLeadNotes((current?.notes as string | null) ?? null, notes) })
+    .eq('id', deal.id)
 }
 
 /**
