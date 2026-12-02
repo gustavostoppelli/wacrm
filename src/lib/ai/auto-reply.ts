@@ -46,6 +46,10 @@ interface DispatchArgs {
  * reacting to a customer message that just landed — so no separate
  * window check is needed.
  */
+/** Enviada ao lead quando o agente transfere pra humano sem ter escrito nada. */
+export const HANDOFF_HOLDING_MESSAGE =
+  'Vou chamar alguém do time pra te ajudar por aqui. Já já te respondem.'
+
 export async function dispatchInboundToAiReply(
   args: DispatchArgs,
 ): Promise<void> {
@@ -228,6 +232,26 @@ ${sdrLeadContext}`
         update.assigned_agent_id = config.handoffAgentId
       }
       await db.from('conversations').update(update).eq('id', conversationId)
+
+      // O lead nunca pode ficar sem resposta numa transferência. Antes, o
+      // texto que o modelo escrevia junto com o [[HANDOFF]] era descartado
+      // e nada chegava ao lead (bug real, 02/12/2026: lead pediu pra
+      // remarcar, o agente transferiu e ficou em silêncio). Agora vai o
+      // texto do próprio modelo; se ele não escreveu nada, uma mensagem
+      // curta de espera. Best-effort: falha de envio não pode impedir o
+      // resto do turno (reunião, notas, reativação).
+      try {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: text && text.trim() ? text : HANDOFF_HOLDING_MESSAGE,
+          aiGenerated: true,
+        })
+      } catch (sendErr) {
+        console.error('[ai auto-reply] handoff message not sent:', sendErr)
+      }
     } else {
       // Atomically claim a reply slot: the cap check + increment happen in
       // one UPDATE, so concurrent inbounds can never overshoot the cap. If

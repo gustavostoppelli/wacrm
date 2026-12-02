@@ -204,7 +204,7 @@ vi.mock('./admin-client', () => ({
   }),
 }))
 
-import { dispatchInboundToAiReply } from './auto-reply'
+import { dispatchInboundToAiReply, HANDOFF_HOLDING_MESSAGE } from './auto-reply'
 
 const ARGS = {
   accountId: 'acct-1',
@@ -675,10 +675,15 @@ describe('dispatchInboundToAiReply — meeting scheduling creates a missing deal
 })
 
 describe('dispatchInboundToAiReply — handoff', () => {
-  it('disables auto-reply, writes a summary, and does not send on handoff', async () => {
+  it('disables auto-reply, writes a summary, and sends a short holding message when the model wrote nothing', async () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(h.engineSendText).not.toHaveBeenCalled()
+    // O lead não fica em silêncio: recebe a mensagem de espera.
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).toHaveBeenCalledWith(
+      expect.objectContaining({ text: HANDOFF_HOLDING_MESSAGE, aiGenerated: true }),
+    )
+    // A transferência não gasta vaga do limite de respostas da IA.
     expect(h.state.rpcCalls).toHaveLength(0)
     expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
     expect(h.state.updatePayload?.ai_handoff_summary).toContain(
@@ -686,6 +691,23 @@ describe('dispatchInboundToAiReply — handoff', () => {
     )
     // No handoff target configured → conversation left unassigned.
     expect(h.state.updatePayload).not.toHaveProperty('assigned_agent_id')
+  })
+
+  it('sends the models own text when it wrote one alongside the handoff', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Vou pedir pro time te ajudar.', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Vou pedir pro time te ajudar.' }),
+    )
+    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
+  })
+
+  it('still hands off when the holding message fails to send', async () => {
+    h.engineSendText.mockRejectedValueOnce(new Error('boom'))
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    await expect(dispatchInboundToAiReply(ARGS)).resolves.not.toThrow()
+    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
   })
 
   it('routes to the configured handoff agent on handoff', async () => {
