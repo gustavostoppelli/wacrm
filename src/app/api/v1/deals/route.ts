@@ -97,6 +97,23 @@ export async function POST(request: Request) {
       }
     );
 
+    // Contato que já existia sem e-mail e agora chegou um (ex.: formulário do
+    // site, que exige e-mail pro convite): guarda no contato, pra o agente de
+    // IA e o convite da reunião não precisarem pedir de novo. Nunca sobrescreve
+    // um e-mail já cadastrado. Best-effort.
+    if (!contactCreated && typeof contactInput?.email === 'string' && contactInput.email.trim()) {
+      try {
+        await ctx.supabase
+          .from('contacts')
+          .update({ email: contactInput.email.trim() })
+          .eq('id', contactId)
+          .eq('account_id', ctx.accountId)
+          .is('email', null);
+      } catch (emailErr) {
+        console.error('[api/v1/deals] contact email backfill failed:', emailErr);
+      }
+    }
+
     const { pipelineId, stageId } = await resolvePipelineAndStage(
       ctx.supabase,
       ctx.accountId,

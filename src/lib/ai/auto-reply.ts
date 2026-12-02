@@ -4,6 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
+import { buildLeadContextBlock } from './lead-context'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -172,11 +173,18 @@ export async function dispatchInboundToAiReply(
     // hand it the facts (name, clinic, specialty, local, "we opened this
     // conversation") it cannot read from the CRM itself.
     const sdrLeadContext = await buildSdrLeadContextBlock(db, accountId, contactId).catch(() => null)
+    // Lead que NÃO é de prospecção fria (formulário do site, anúncio,
+    // indicação): o agente também só via o chat. Dá a ele o contexto do
+    // CRM (segmento, e-mail, reunião marcada, anotações do negócio).
+    const crmLeadContext = sdrLeadContext
+      ? null
+      : await buildLeadContextBlock(db, accountId, contactId, config.businessHoursTimezone)
+    const extraLeadContext = sdrLeadContext ?? crmLeadContext
     const systemPrompt = buildSystemPrompt({
-      userPrompt: sdrLeadContext
+      userPrompt: extraLeadContext
         ? `${config.systemPrompt ?? ''}
 
-${sdrLeadContext}`
+${extraLeadContext}`
         : config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
