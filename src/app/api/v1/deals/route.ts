@@ -17,6 +17,7 @@ import {
   getContactById,
   ContactError,
 } from '@/lib/api/v1/contacts';
+import { scheduleRemindersForApiDeal } from '@/lib/deals/api-meeting-reminders';
 import {
   serializeDeal,
   resolveSource,
@@ -169,6 +170,22 @@ export async function POST(request: Request) {
     if (error || !deal) {
       console.error('[api/v1/deals] create error:', error);
       return fail('internal', 'Failed to create deal', 500);
+    }
+
+    // Reunião já marcada na criação (ex.: formulário do site que agenda
+    // direto na Google Agenda): agenda os lembretes de véspera e 1h antes,
+    // como já acontece quando a IA marca a reunião. Best-effort: um erro
+    // aqui nunca pode derrubar a criação do negócio.
+    try {
+      await scheduleRemindersForApiDeal(ctx.supabase, {
+        accountId: ctx.accountId,
+        dealId: deal.id as string,
+        meetingScheduledAt: (deal.meeting_scheduled_at as string | null) ?? null,
+        phone,
+        contactName: contact?.name ?? null,
+      });
+    } catch (reminderErr) {
+      console.error('[api/v1/deals] meeting reminders not scheduled:', reminderErr);
     }
 
     return ok(

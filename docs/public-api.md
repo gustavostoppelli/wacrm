@@ -265,6 +265,12 @@ curl -X POST https://your-crm.example.com/api/v1/deals \
   unsourced. An unrecognized value is rejected with `bad_request`.
 - `title` defaults to the contact's name (or phone) when omitted.
   `value` defaults to `0`.
+- `meeting_scheduled_at` (ISO 8601, optional) records a meeting that was
+  already booked elsewhere. When it is in the future and the account's
+  AI agent has `meeting_reminders_enabled` on, the day-before and
+  1-hour-before WhatsApp reminders are scheduled for the contact, the
+  same ones the agent schedules when it books a meeting itself. This is
+  best-effort: a failure never blocks deal creation.
 
 Response (201):
 
