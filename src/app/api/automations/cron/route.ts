@@ -24,6 +24,7 @@ import { runSdrIaCadence, moveSdrDealStage } from '@/lib/sdr-ia/cadence'
 import { displayNameFor } from '@/lib/sdr-ia/display-name'
 import { verifyInstagramToken } from '@/lib/instagram/graph-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { formatMeetingWhen } from '@/lib/ai/meeting-time'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -263,6 +264,16 @@ async function drainDueMeetingReminders(
 
   if (!due || due.length === 0) return 0
 
+  // Fuso de cada conta, pra mostrar a hora da reunião certa no lembrete.
+  const accountIds = [...new Set(due.map((r) => r.account_id as string))]
+  const { data: tzRows } = await admin
+    .from('ai_configs')
+    .select('account_id, business_hours_timezone')
+    .in('account_id', accountIds)
+  const tzByAccount = new Map<string, string | null>(
+    (tzRows ?? []).map((c) => [c.account_id as string, (c.business_hours_timezone as string | null) ?? null]),
+  )
+
   let processed = 0
   for (const row of due) {
     const { data: claim } = await admin
@@ -278,14 +289,8 @@ async function drainDueMeetingReminders(
     const dealRow = row.deal as { meeting_scheduled_at?: string; meeting_link?: string } | null
     const meetingAt = dealRow?.meeting_scheduled_at
     const link = dealRow?.meeting_link ?? ''
-    const when = meetingAt
-      ? new Date(meetingAt).toLocaleString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : ''
+    // Hora no fuso da conta (e não no do servidor, que é UTC).
+    const when = formatMeetingWhen(meetingAt, tzByAccount.get(row.account_id as string))
     const text =
       row.kind === 'day_before'
         ? DAY_BEFORE_TEMPLATE(name, when, link)
