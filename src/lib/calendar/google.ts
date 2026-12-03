@@ -310,3 +310,65 @@ export async function createEventForAccount(
   if (!config) return null
   return createEvent(db, config as CalendarConfigRow, args)
 }
+
+/** Cancela um evento (o Google avisa o convidado do cancelamento). Evento que
+ *  já não existe (404/410) conta como sucesso: o objetivo é ele sumir. */
+export async function deleteEvent(
+  db: import('@supabase/supabase-js').SupabaseClient,
+  config: CalendarConfigRow,
+  eventId: string,
+): Promise<void> {
+  const accessToken = await getValidAccessToken(db, config)
+  const res = await fetch(
+    `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(config.calendar_id)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`,
+    { method: 'DELETE', headers: { authorization: `Bearer ${accessToken}` } },
+  )
+  if (!res.ok && res.status !== 404 && res.status !== 410) {
+    const body = await res.text().catch(() => '')
+    throw new CalendarError(`Google event deletion failed: ${res.status} ${body}`, 502)
+  }
+}
+
+/** Acha o id de um evento pelo link do Meet, olhando 1 dia pra cada lado de
+ *  `around`. Serve pros eventos criados fora do FuseHub (ex.: o formulário do
+ *  site, via Apps Script), dos quais o negócio só guarda o link. */
+export async function findEventIdByMeetLink(
+  db: import('@supabase/supabase-js').SupabaseClient,
+  config: CalendarConfigRow,
+  args: { meetLink: string; around: Date },
+): Promise<string | null> {
+  const accessToken = await getValidAccessToken(db, config)
+  const timeMin = new Date(args.around.getTime() - 24 * 60 * 60_000).toISOString()
+  const timeMax = new Date(args.around.getTime() + 24 * 60 * 60_000).toISOString()
+  const res = await fetch(
+    `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(config.calendar_id)}/events?singleEvents=true&maxResults=100&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`,
+    { headers: { authorization: `Bearer ${accessToken}` } },
+  )
+  if (!res.ok) return null
+  const data = (await res.json()) as { items?: Array<{ id: string; hangoutLink?: string }> }
+  return data.items?.find((e) => e.hangoutLink === args.meetLink)?.id ?? null
+}
+
+/** Cancela o evento antigo de uma reunião remarcada. `eventId` quando o
+ *  FuseHub criou o evento; senão procura pelo link do Meet. Devolve false
+ *  quando não há calendário conectado ou o evento não foi achado. */
+export async function deleteEventForAccount(
+  db: import('@supabase/supabase-js').SupabaseClient,
+  accountId: string,
+  args: { eventId?: string | null; meetLink?: string | null; around?: Date | null },
+): Promise<boolean> {
+  const { data: config } = await db
+    .from('calendar_configs')
+    .select('id, access_token, refresh_token, token_expires_at, calendar_id')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!config) return false
+  const cfg = config as CalendarConfigRow
+  let eventId = args.eventId ?? null
+  if (!eventId && args.meetLink && args.around) {
+    eventId = await findEventIdByMeetLink(db, cfg, { meetLink: args.meetLink, around: args.around })
+  }
+  if (!eventId) return false
+  await deleteEvent(db, cfg, eventId)
+  return true
+}

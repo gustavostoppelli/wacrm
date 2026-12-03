@@ -171,8 +171,8 @@ vi.mock('./admin-client', () => ({
         // day-before/hour-before rows for this deal.
         const chain = {
           delete: () => chain,
-          eq: () => chain,
-          is: () => {
+          // Agora apaga TODOS os lembretes do negócio: delete().eq('deal_id').
+          eq: () => {
             h.state.reminderDeletes += 1
             return Promise.resolve({ data: null, error: null })
           },
@@ -203,6 +203,10 @@ vi.mock('./admin-client', () => ({
     },
   }),
 }))
+
+// A correção de data do rótulo ("amanhã", "segunda") depende do relógio real e tem testes próprios em meeting-date.test.ts;
+// aqui a data do modelo passa direto, pra os testes ficarem determinísticos.
+vi.mock('./meeting-date', () => ({ reconcileMeetingAt: (at: string | null) => at }))
 
 import { dispatchInboundToAiReply, HANDOFF_HOLDING_MESSAGE } from './auto-reply'
 

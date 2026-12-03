@@ -6,6 +6,7 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildLeadContextBlock } from './lead-context'
 import { mergeLeadNotes } from './lead-notes'
+import { reconcileMeetingAt } from './meeting-date'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -337,7 +338,9 @@ ${extraLeadContext}`
         contactId,
         configOwnerUserId,
         meetingNote,
-        meetingAt,
+        // O modelo às vezes erra a conta do dia ("segunda" gravada como terça):
+        // o rótulo que o lead leu manda, a data é corrigida pra bater com ele.
+        meetingAt: reconcileMeetingAt(meetingAt, meetingNote, new Date(), config.businessHoursTimezone),
         meetingEmail,
         config,
       })
@@ -585,7 +588,11 @@ export async function scheduleMeetingReminders(
 
   // The meeting time may have just changed (reschedule) — drop
   // whatever wasn't sent yet and recompute from scratch.
-  await db.from('deal_meeting_reminders').delete().eq('deal_id', dealId).is('sent_at', null)
+  // Apaga TODOS os lembretes do negócio, enviados ou não: a tabela só aceita um
+  // de cada tipo por negócio (UNIQUE deal_id+kind), então manter o "véspera" já
+  // enviado da data antiga fazia o insert abaixo falhar e a reunião remarcada
+  // ficava sem nenhum lembrete (bug real, 03/12/2026).
+  await db.from('deal_meeting_reminders').delete().eq('deal_id', dealId)
 
   const now = Date.now()
   const rows = [
@@ -604,7 +611,8 @@ export async function scheduleMeetingReminders(
     }))
 
   if (rows.length > 0) {
-    await db.from('deal_meeting_reminders').insert(rows)
+    const { error: insertErr } = await db.from('deal_meeting_reminders').insert(rows)
+    if (insertErr) console.error('[ai auto-reply] meeting reminders insert failed:', insertErr)
   }
 }
 

@@ -9,7 +9,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findOpenDealForContact } from '@/lib/deals/find-or-create-open-deal'
-import { createEventForAccount } from '@/lib/calendar/google'
+import { createEventForAccount, deleteEventForAccount } from '@/lib/calendar/google'
 import { engineSendText } from '@/lib/flows/meta-send'
 
 export interface EnsureMeetingScheduledArgs {
@@ -91,6 +91,16 @@ export interface EnsureMeetingScheduledResult {
  * esse caminho precisa passar pelo fluxo normal de novo (novo evento,
  * stage/nota atualizados, link reenviado).
  */
+/** Pergunta de fechamento, enviada uma vez depois da primeira marcação. */
+export const CLOSING_QUESTION =
+  'Só mais uma coisa pra fechar: pode me passar o site ou o Instagram do seu negócio, e qual é o principal produto ou serviço que você quer vender mais? Assim já preparo o diagnóstico de tráfego pra nossa reunião.'
+
+/** A ficha do negócio já tem site (Link do perfil) ou Instagram preenchido? */
+export function hasSiteOrInstagram(notes: string | null | undefined): boolean {
+  if (!notes) return false
+  return /^[ \t]*(instagram|link do perfil|site)[ \t]*:[ \t]*\S/im.test(notes)
+}
+
 export async function ensureMeetingScheduled(
   db: SupabaseClient,
   args: EnsureMeetingScheduledArgs,
@@ -135,9 +145,11 @@ export async function ensureMeetingScheduled(
   // normal abaixo, igual ao comportamento pre-extracao.
   const { data: existingDeal } = await db
     .from('deals')
-    .select('meeting_link, meeting_scheduled_at')
+    .select('meeting_link, meeting_scheduled_at, calendar_event_id, notes')
     .eq('id', deal.id)
     .maybeSingle()
+  // Já existia uma reunião marcada: o que está acontecendo é uma remarcação.
+  const isReschedule = Boolean(existingDeal?.meeting_link)
   if (
     meetingAt &&
     existingDeal?.meeting_link &&
@@ -207,6 +219,22 @@ export async function ensureMeetingScheduled(
       update.meeting_link = event.meetLink
       update.calendar_event_id = event.id
       completed = true
+      // Remarcação: cancela o evento antigo (o convidado recebe o aviso do
+      // Google) em vez de deixar dois eventos na agenda. Só depois de o novo
+      // existir, pra nunca ficar sem nenhum. Best-effort.
+      if (isReschedule && existingDeal?.meeting_link) {
+        try {
+          await deleteEventForAccount(db, accountId, {
+            eventId: (existingDeal.calendar_event_id as string | null) ?? null,
+            meetLink: existingDeal.meeting_link as string,
+            around: existingDeal.meeting_scheduled_at
+              ? new Date(existingDeal.meeting_scheduled_at as string)
+              : null,
+          })
+        } catch (err) {
+          console.error('[meeting-scheduling] old calendar event not cancelled:', err)
+        }
+      }
     }
   }
 
@@ -240,16 +268,20 @@ export async function ensureMeetingScheduled(
       aiGenerated: true,
     })
 
-    // Only asked once the event is actually confirmed -- doesn't block
-    // scheduling, just enriches the deal for whoever preps the meeting.
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text: 'Só mais uma coisa pra fechar: pode me passar o nome da clínica, o site ou o Instagram? Assim já vamos analisar o contexto e preparar um diagnóstico completo pra nossa reunião.',
-      aiGenerated: true,
-    })
+    // Só na PRIMEIRA marcação e só se o CRM ainda não tem site/Instagram:
+    // numa remarcação ou quando a ficha já traz isso, a pergunta não faz
+    // sentido. Texto neutro (serve pra qualquer segmento) e voltado ao que
+    // o diagnóstico de tráfego precisa: onde olhar e o que vender mais.
+    if (!isReschedule && !hasSiteOrInstagram(existingDeal?.notes as string | null | undefined)) {
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: CLOSING_QUESTION,
+        aiGenerated: true,
+      })
+    }
   }
 
   if (completed) {

@@ -3,13 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const h = vi.hoisted(() => ({
   findOpenDealForContact: vi.fn(),
   createEventForAccount: vi.fn(),
+  deleteEventForAccount: vi.fn(),
   engineSendText: vi.fn(),
 }))
 vi.mock('@/lib/deals/find-or-create-open-deal', () => ({ findOpenDealForContact: h.findOpenDealForContact }))
-vi.mock('@/lib/calendar/google', () => ({ createEventForAccount: h.createEventForAccount }))
+vi.mock('@/lib/calendar/google', () => ({
+  createEventForAccount: h.createEventForAccount,
+  deleteEventForAccount: h.deleteEventForAccount,
+}))
 vi.mock('@/lib/flows/meta-send', () => ({ engineSendText: h.engineSendText }))
 
-import { ensureMeetingScheduled } from './meeting-scheduling'
+import { ensureMeetingScheduled, CLOSING_QUESTION, hasSiteOrInstagram } from './meeting-scheduling'
 
 function makeDb(opts: {
   stageRow?: Record<string, unknown> | null
@@ -84,6 +88,8 @@ const ARGS = {
 beforeEach(() => {
   h.findOpenDealForContact.mockReset()
   h.createEventForAccount.mockReset()
+  h.deleteEventForAccount.mockReset()
+  h.deleteEventForAccount.mockResolvedValue(true)
   h.engineSendText.mockReset()
   h.createEventForAccount.mockResolvedValue({ id: 'evt-1', meetLink: 'https://meet.google.com/x' })
   h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'm1' })
@@ -121,6 +127,23 @@ describe('ensureMeetingScheduled', () => {
     expect(state.contactUpdates).toContainEqual({ email: 'lead@example.com' })
     const texts = h.engineSendText.mock.calls.map((c) => c[0].text)
     expect(texts.some((t) => t.includes('https://meet.google.com/x'))).toBe(true)
+    // Primeira marcação e ficha sem site/Instagram: manda a pergunta de fechamento.
+    expect(texts).toContain(CLOSING_QUESTION)
+    // Primeira marcação não cancela nada.
+    expect(h.deleteEventForAccount).not.toHaveBeenCalled()
+  })
+
+  it('pula a pergunta de fechamento quando a ficha já tem Instagram ou site', async () => {
+    h.findOpenDealForContact.mockResolvedValue({ id: 'deal-1', pipeline_id: 'pipe-1', title: 'X' })
+    const { db } = makeDb({
+      stageRow: { id: 'stage-meeting' },
+      contactRow: { email: null },
+      dealRow: { meeting_link: null, meeting_scheduled_at: null, notes: 'Cargo: \nInstagram: @minhaempresa\nFaturamento: R$100 mil' },
+    })
+    await ensureMeetingScheduled(db as never, ARGS)
+    const texts = h.engineSendText.mock.calls.map((c) => c[0].text)
+    expect(texts.some((t) => t.includes('meet.google.com'))).toBe(true)
+    expect(texts).not.toContain(CLOSING_QUESTION)
   })
 
   it('does not overwrite an existing contact e-mail', async () => {
@@ -196,6 +219,42 @@ describe('ensureMeetingScheduled', () => {
     })
     const texts = h.engineSendText.mock.calls.map((c) => c[0].text)
     expect(texts.some((t) => t.includes('https://meet.google.com/x'))).toBe(true)
+    // Remarcação: cancela o evento antigo (achado pelo link do Meet) e NÃO repete a pergunta de fechamento.
+    expect(h.deleteEventForAccount).toHaveBeenCalledWith(
+      expect.anything(),
+      'acct-1',
+      expect.objectContaining({ meetLink: 'https://meet.google.com/old-time' }),
+    )
+    expect(texts).not.toContain(CLOSING_QUESTION)
+  })
+
+  it('remarcação: usa o id do evento quando o FuseHub o criou, e uma falha ao cancelar não derruba a remarcação', async () => {
+    h.findOpenDealForContact.mockResolvedValue({ id: 'deal-1', pipeline_id: 'pipe-1', title: 'X' })
+    h.deleteEventForAccount.mockRejectedValue(new Error('google down'))
+    const { db } = makeDb({
+      stageRow: { id: 'stage-meeting' },
+      contactRow: { email: 'already@example.com' },
+      dealRow: { meeting_link: 'https://meet.google.com/old', meeting_scheduled_at: '2026-10-13T10:00:00.000Z', calendar_event_id: 'evt-old' },
+    })
+    const result = await ensureMeetingScheduled(db as never, ARGS)
+    expect(result).toEqual({ completed: true, dealId: 'deal-1', reason: 'completed' })
+    expect(h.deleteEventForAccount).toHaveBeenCalledWith(
+      expect.anything(),
+      'acct-1',
+      expect.objectContaining({ eventId: 'evt-old' }),
+    )
+  })
+
+  it('remarcação: se o evento novo falhar, o antigo NÃO é cancelado', async () => {
+    h.findOpenDealForContact.mockResolvedValue({ id: 'deal-1', pipeline_id: 'pipe-1', title: 'X' })
+    h.createEventForAccount.mockRejectedValue(new Error('calendar down'))
+    const { db } = makeDb({
+      stageRow: { id: 'stage-meeting' },
+      contactRow: { email: 'already@example.com' },
+      dealRow: { meeting_link: 'https://meet.google.com/old', meeting_scheduled_at: '2026-10-13T10:00:00.000Z' },
+    })
+    await ensureMeetingScheduled(db as never, ARGS)
+    expect(h.deleteEventForAccount).not.toHaveBeenCalled()
   })
 
   it('short-circuits on the same instant even when the stored meeting_scheduled_at is a Postgres-style offset string and meetingAt is a toISOString()-style one', async () => {
@@ -269,5 +328,15 @@ describe('ensureMeetingScheduled', () => {
     const result = await ensureMeetingScheduled(db as never, { ...ARGS, intentId: 'intent-x' })
     expect(result).toEqual({ completed: false, dealId: 'deal-1', reason: 'no_calendar' })
     expect(state.intentUpdates).toHaveLength(0)
+  })
+})
+
+describe('hasSiteOrInstagram', () => {
+  it('detecta Instagram, Link do perfil ou Site preenchidos e ignora campos vazios', () => {
+    expect(hasSiteOrInstagram('Cargo: \nInstagram: @x')).toBe(true)
+    expect(hasSiteOrInstagram('Link do perfil: https://x.com')).toBe(true)
+    expect(hasSiteOrInstagram('Site: exemplo.com.br')).toBe(true)
+    expect(hasSiteOrInstagram('Instagram: \nLink do perfil:\nCargo: dono')).toBe(false)
+    expect(hasSiteOrInstagram(null)).toBe(false)
   })
 })
