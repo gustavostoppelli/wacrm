@@ -33,3 +33,31 @@ export function formatMeetingWhen(
     })
   }
 }
+
+/** "sex., 04/12 às 10:00": data da reunião com dia da semana, pros avisos ao time. */
+export function formatMeetingWhenLong(
+  meetingAtIso: string | null | undefined,
+  timeZone: string | null | undefined,
+): string {
+  if (!meetingAtIso) return ''
+  const date = new Date(meetingAtIso)
+  if (Number.isNaN(date.getTime())) return ''
+  const build = (tz: string): string => {
+    const parts = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: tz,
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date)
+    const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
+    return `${get('weekday')} ${get('day')}/${get('month')} às ${get('hour')}:${get('minute')}`
+  }
+  try {
+    return build(timeZone || DEFAULT_MEETING_TIMEZONE)
+  } catch {
+    return build(DEFAULT_MEETING_TIMEZONE)
+  }
+}

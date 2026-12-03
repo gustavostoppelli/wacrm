@@ -25,6 +25,7 @@ import { displayNameFor } from '@/lib/sdr-ia/display-name'
 import { verifyInstagramToken } from '@/lib/instagram/graph-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { formatMeetingWhen } from '@/lib/ai/meeting-time'
+import { buildStageEntryAlert } from '@/lib/deals/stage-alert-text'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -649,7 +650,7 @@ async function drainStageEntryNotifications(
 ): Promise<number> {
   const { data: stages } = await admin
     .from('pipeline_stages')
-    .select('id, name, notify_phone')
+    .select('id, name, notify_phone, stage_role')
     .not('notify_phone', 'is', null)
 
   if (!stages || stages.length === 0) return 0
@@ -665,7 +666,7 @@ async function drainStageEntryNotifications(
     const { data: deals } = await admin
       .from('deals')
       .select(
-        'id, account_id, user_id, contact_id, title, stage_entered_at, stage_notify_sent_at, contact:contacts(name)',
+        'id, account_id, user_id, contact_id, title, notes, meeting_scheduled_at, meeting_link, stage_entered_at, stage_notify_sent_at, contact:contacts(name, phone)',
       )
       .eq('stage_id', stage.id as string)
       .eq('status', 'open')
@@ -689,7 +690,23 @@ async function drainStageEntryNotifications(
 
       const contact = Array.isArray(deal.contact) ? deal.contact[0] : deal.contact
       const contactName = (contact as { name?: string } | null)?.name || (deal.title as string)
-      const text = `🔔 Novo lead: ${contactName} entrou em "${stage.name as string}"`
+      // Fuso da conta, pra a hora da reunião sair certa no aviso.
+      const { data: tzRow } = await admin
+        .from('ai_configs')
+        .select('business_hours_timezone')
+        .eq('account_id', deal.account_id as string)
+        .maybeSingle()
+      const text = buildStageEntryAlert({
+        stageName: stage.name as string,
+        stageRole: (stage.stage_role as string | null) ?? null,
+        contactName,
+        contactPhone: (contact as { phone?: string } | null)?.phone ?? null,
+        dealTitle: (deal.title as string) ?? contactName,
+        meetingAt: (deal.meeting_scheduled_at as string | null) ?? null,
+        meetingLink: (deal.meeting_link as string | null) ?? null,
+        notes: (deal.notes as string | null) ?? null,
+        timeZone: (tzRow?.business_hours_timezone as string | null) ?? null,
+      })
 
       for (const phone of phones) {
         try {
