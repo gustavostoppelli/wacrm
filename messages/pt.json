@@ -826,6 +826,8 @@
       "staleAfterDaysHint": "Alertar quando um negócio ficar mais de X dias parado nesta etapa (em branco = sem alerta)",
       "notifyPhonePlaceholder": "Avisar por WhatsApp (telefones separados por vírgula)",
       "notifyPhoneHint": "Envia um aviso por WhatsApp pra esses números toda vez que um negócio entrar nesta etapa (em branco = sem aviso)",
+      "notifyEmailsPlaceholder": "Avisar por e-mail (separados por vírgula)",
+      "notifyEmailsHint": "Envia um e-mail pra esses endereços toda vez que um negócio entrar nesta etapa (em branco = sem e-mail)",
       "dealSortOrderHint": "Ordem dos cards nesta coluna",
       "dealSortNewestFirst": "Mais novos primeiro",
       "dealSortOldestFirst": "Mais antigos primeiro",

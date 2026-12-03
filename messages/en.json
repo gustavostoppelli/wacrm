@@ -826,6 +826,8 @@
       "staleAfterDaysHint": "Alert when a deal sits more than X days in this stage (blank = no alert)",
       "notifyPhonePlaceholder": "Notify by WhatsApp (comma-separated phones)",
       "notifyPhoneHint": "Sends a WhatsApp alert to these numbers every time a deal enters this stage (blank = no alert)",
+      "notifyEmailsPlaceholder": "Notify by email (comma-separated)",
+      "notifyEmailsHint": "Sends an email to these addresses every time a deal enters this stage (blank = no email)",
       "dealSortOrderHint": "Card order within this column",
       "dealSortNewestFirst": "Newest first",
       "dealSortOldestFirst": "Oldest first",

@@ -26,6 +26,7 @@ import { verifyInstagramToken } from '@/lib/instagram/graph-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { formatMeetingWhen } from '@/lib/ai/meeting-time'
 import { buildStageEntryAlert } from '@/lib/deals/stage-alert-text'
+import { parseEmailList, sendEmail } from '@/lib/email/resend'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -650,8 +651,8 @@ async function drainStageEntryNotifications(
 ): Promise<number> {
   const { data: stages } = await admin
     .from('pipeline_stages')
-    .select('id, name, notify_phone, stage_role')
-    .not('notify_phone', 'is', null)
+    .select('id, name, notify_phone, notify_emails, stage_role')
+    .or('notify_phone.not.is.null,notify_emails.not.is.null')
 
   if (!stages || stages.length === 0) return 0
 
@@ -661,7 +662,8 @@ async function drainStageEntryNotifications(
       .split(',')
       .map((p) => p.trim())
       .filter(Boolean)
-    if (phones.length === 0) continue
+    const emails = parseEmailList(stage.notify_emails as string | null)
+    if (phones.length === 0 && emails.length === 0) continue
 
     const { data: deals } = await admin
       .from('deals')
@@ -734,6 +736,14 @@ async function drainStageEntryNotifications(
         } catch (err) {
           console.error('[stage entry notify] send failed:', phone, err)
         }
+      }
+      if (emails.length > 0) {
+        const r = await sendEmail({
+          to: emails,
+          subject: text.split('\n')[0].slice(0, 120),
+          text,
+        })
+        if (!r.ok) console.error('[stage entry notify] email failed:', r.error)
       }
       processed++
     }

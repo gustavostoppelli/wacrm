@@ -438,6 +438,8 @@ export interface PipelineStage {
    *  enters this stage — e.g. "ping the salesperson when a lead lands
    *  in Novo Lead." Null disables the alert for this stage. */
   notify_phone?: string | null;
+  /** E-mails (migration 085) avisados quando um negócio entra nesta etapa. */
+  notify_emails?: string | null;
   /** Card order within this stage's column (migration 063). Deals load
    *  newest-first account-wide; a stage set to 'oldest_first' reverses
    *  that within its own bucket only — for a prospecting-queue stage

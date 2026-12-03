@@ -125,6 +125,7 @@ export function PipelineSettings({
       position: i,
       stale_after_days: s.stale_after_days ?? null,
       notify_phone: s.notify_phone?.trim() || null,
+      notify_emails: s.notify_emails?.trim() || null,
       deal_sort_order: s.deal_sort_order ?? "newest_first",
       stage_role: s.stage_role ?? null,
     }));
@@ -295,6 +296,11 @@ export function PipelineSettings({
                             updated[index] = { ...updated[index], notify_phone: v };
                             setLocalStages(updated);
                           }}
+                          onNotifyEmailsChange={(v) => {
+                            const updated = [...localStages];
+                            updated[index] = { ...updated[index], notify_emails: v };
+                            setLocalStages(updated);
+                          }}
                           onDealSortOrderChange={(v) => {
                             const updated = [...localStages];
                             updated[index] = { ...updated[index], deal_sort_order: v };
@@ -407,6 +413,7 @@ function SortableStageRow({
   onColorChange,
   onStaleAfterDaysChange,
   onNotifyPhoneChange,
+  onNotifyEmailsChange,
   onDealSortOrderChange,
   onStageRoleChange,
   onRemove,
@@ -418,6 +425,7 @@ function SortableStageRow({
   onColorChange: (v: string) => void;
   onStaleAfterDaysChange: (v: number | null) => void;
   onNotifyPhoneChange: (v: string | null) => void;
+  onNotifyEmailsChange: (v: string | null) => void;
   onDealSortOrderChange: (v: "newest_first" | "oldest_first") => void;
   onStageRoleChange: (v: "meeting_scheduled" | "price_sent" | null) => void;
   onRemove: () => void;
@@ -485,6 +493,14 @@ function SortableStageRow({
           placeholder={t("notifyPhonePlaceholder")}
           value={stage.notify_phone ?? ""}
           onChange={(e) => onNotifyPhoneChange(e.target.value || null)}
+          className="h-7 flex-1 border-border bg-transparent text-xs text-foreground"
+        />
+        <Input
+          type="text"
+          title={t("notifyEmailsHint")}
+          placeholder={t("notifyEmailsPlaceholder")}
+          value={stage.notify_emails ?? ""}
+          onChange={(e) => onNotifyEmailsChange(e.target.value || null)}
           className="h-7 flex-1 border-border bg-transparent text-xs text-foreground"
         />
         <Select
