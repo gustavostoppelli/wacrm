@@ -670,7 +670,13 @@ async function drainStageEntryNotifications(
       )
       .eq('stage_id', stage.id as string)
       .eq('status', 'open')
-      .limit(20)
+      // Os que entraram agora primeiro. Antes era `.limit(20)` SEM ordem: numa etapa
+      // com mais de 20 negócios abertos (ex.: Novo Lead, 74) a consulta devolvia
+      // sempre os mesmos 20, todos já avisados, e um lead novo nunca era avisado
+      // (bug real achado em 03/12/2026). O limite maior só protege o envio em
+      // lote; quem acabou de entrar sempre cai dentro dele.
+      .order('stage_entered_at', { ascending: false })
+      .limit(100)
 
     if (!deals || deals.length === 0) continue
 
