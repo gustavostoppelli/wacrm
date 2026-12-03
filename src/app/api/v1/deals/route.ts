@@ -18,6 +18,8 @@ import {
   ContactError,
 } from '@/lib/api/v1/contacts';
 import { scheduleRemindersForApiDeal } from '@/lib/deals/api-meeting-reminders';
+import { findReusableOpenDeal } from '@/lib/deals/reuse-open-deal';
+import { mergeLeadNotes } from '@/lib/ai/lead-notes';
 import {
   serializeDeal,
   resolveSource,
@@ -152,6 +154,69 @@ export async function POST(request: Request) {
 
     const meetingScheduledAt = resolveMeetingScheduledAt(body.meeting_scheduled_at);
     const leadScore = resolveLeadScore(body.lead_score);
+
+    // `reuse_open_deal: true`: se este contato já tem um negócio aberto, recente e
+    // da mesma origem (ex.: o lead que o formulário enviou ao informar o contato e
+    // agora confirmou o horário), atualiza esse negócio em vez de criar outro.
+    // Só mexe na etapa quando a chamada pede uma (`stage`); o envio parcial não
+    // pede, então nunca devolve o negócio pro início.
+    if (body.reuse_open_deal === true) {
+      const reusable = await findReusableOpenDeal(ctx.supabase, ctx.accountId, contactId, source);
+      if (reusable) {
+        const updates: Record<string, unknown> = {};
+        if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim();
+        if (typeof body.notes === 'string' && body.notes.trim()) {
+          updates.notes = mergeLeadNotes(reusable.notes, body.notes.trim());
+        }
+        if (typeof body.stage === 'string' && body.stage.trim()) updates.stage_id = stageId;
+        if (meetingScheduledAt) updates.meeting_scheduled_at = meetingScheduledAt;
+        if (typeof body.meeting_note === 'string' && body.meeting_note.trim()) {
+          updates.meeting_note = body.meeting_note.trim();
+        }
+        if (typeof body.meeting_link === 'string' && body.meeting_link.trim()) {
+          updates.meeting_link = body.meeting_link.trim();
+        }
+        if (typeof body.campaign === 'string' && body.campaign.trim() && !reusable.campaign) {
+          updates.campaign = body.campaign.trim();
+        }
+        let updated: Record<string, unknown> | null = null;
+        if (Object.keys(updates).length > 0) {
+          const { data, error: updErr } = await ctx.supabase
+            .from('deals')
+            .update(updates)
+            .eq('id', reusable.id)
+            .eq('account_id', ctx.accountId)
+            .select('*')
+            .single();
+          if (updErr || !data) {
+            console.error('[api/v1/deals] reuse update error:', updErr);
+            return fail('internal', 'Failed to update deal', 500);
+          }
+          updated = data as Record<string, unknown>;
+        } else {
+          const { data } = await ctx.supabase
+            .from('deals')
+            .select('*')
+            .eq('id', reusable.id)
+            .eq('account_id', ctx.accountId)
+            .single();
+          updated = (data as Record<string, unknown> | null) ?? null;
+        }
+        if (!updated) return fail('internal', 'Failed to update deal', 500);
+        try {
+          await scheduleRemindersForApiDeal(ctx.supabase, {
+            accountId: ctx.accountId,
+            dealId: reusable.id,
+            meetingScheduledAt: (updated.meeting_scheduled_at as string | null) ?? null,
+            phone,
+            contactName: contact?.name ?? null,
+          });
+        } catch (reminderErr) {
+          console.error('[api/v1/deals] meeting reminders not scheduled:', reminderErr);
+        }
+        return ok({ ...serializeDeal(updated), contact_created: contactCreated, reused: true }, 200);
+      }
+    }
 
     const { data: deal, error } = await ctx.supabase
       .from('deals')

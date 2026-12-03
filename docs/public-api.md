@@ -265,6 +265,12 @@ curl -X POST https://your-crm.example.com/api/v1/deals \
   unsourced. An unrecognized value is rejected with `bad_request`.
 - `title` defaults to the contact's name (or phone) when omitted.
   `value` defaults to `0`.
+- `reuse_open_deal` (boolean, optional, default `false`): when `true` and the
+  contact already has an open deal with the same `source` created in the last
+  12 hours, that deal is **updated** (title, merged notes, meeting fields, and
+  the stage only if `stage` is sent) and the response is `200` with
+  `"reused": true`, instead of creating a second deal. Meant for forms that
+  send a lead early and again once the visitor finishes.
 - `meeting_scheduled_at` (ISO 8601, optional) records a meeting that was
   already booked elsewhere. When it is in the future and the account's
   AI agent has `meeting_reminders_enabled` on, the day-before and
