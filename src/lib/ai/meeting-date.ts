@@ -18,6 +18,9 @@ const WEEKDAYS: Array<[RegExp, number]> = [
   [/\bsabado\b/, 6],
 ]
 
+/** O lead disse a semana ou a data de forma explícita ("próxima terça", "dia 15", "15/12"). */
+const SEMANA_OU_DATA_EXPLICITA = /proxim|que vem|seguinte|\bdia\s*\d|\d{1,2}\s*\/\s*\d{1,2}/
+
 function norm(s: string): string {
   return s
     .normalize('NFD')
@@ -68,11 +71,21 @@ export function reconcileMeetingAt(
     const hits = WEEKDAYS.filter(([re]) => re.test(text))
     if (hits.length === 1) {
       const target = hits[0][1]
-      // desvio mínimo (-3..+3) até o dia da semana pedido, perto da data do modelo
-      let delta = ((target - meet.dow + 7 + 3) % 7) - 3
-      // nunca no passado: se cair antes de hoje, vai pra semana seguinte
-      if (diffToday + delta < 0) delta += 7
-      shiftDays = delta
+      if (!SEMANA_OU_DATA_EXPLICITA.test(text)) {
+        // Só o dia da semana ("Terça às 10h"): o lead quer a PRÓXIMA terça, a
+        // mais perto de hoje. Bug real (03/12/2026, quinta): o modelo gravou
+        // terça 15/12 em vez de 08/12 (dia da semana certo, semana errada).
+        const aFrente = (target - today.dow + 7) % 7 || 7 // 1..7 dias a partir de hoje
+        shiftDays = aFrente - diffToday
+      } else {
+        // "terça que vem", "próxima terça", "dia 15", "15/12": respeita a semana/data
+        // que o modelo escolheu e só conserta o dia da semana trocado.
+        // desvio mínimo (-3..+3) até o dia da semana pedido, perto da data do modelo
+        let delta = ((target - meet.dow + 7 + 3) % 7) - 3
+        // nunca no passado: se cair antes de hoje, vai pra semana seguinte
+        if (diffToday + delta < 0) delta += 7
+        shiftDays = delta
+      }
     }
   }
   if (shiftDays === 0) return meetingAtIso

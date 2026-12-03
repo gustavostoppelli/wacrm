@@ -11,6 +11,18 @@ describe('reconcileMeetingAt', () => {
     expect(out).toBe('2026-12-07T18:00:00.000Z')
   })
 
+  it('só o dia da semana: puxa pra PRÓXIMA ocorrência (terça 15/12 vira terça 08/12)', () => {
+    expect(reconcileMeetingAt('2026-12-15T13:00:00.000Z', 'Terça às 10h', NOW, TZ)).toBe('2026-12-08T13:00:00.000Z')
+    expect(reconcileMeetingAt('2026-12-22T18:00:00.000Z', 'Segunda às 15h', NOW, TZ)).toBe('2026-12-07T18:00:00.000Z')
+  })
+
+  it('respeita "que vem", "próxima" e data explícita: não puxa a semana', () => {
+    expect(reconcileMeetingAt('2026-12-15T13:00:00.000Z', 'Terça que vem às 10h', NOW, TZ)).toBe('2026-12-15T13:00:00.000Z')
+    expect(reconcileMeetingAt('2026-12-15T13:00:00.000Z', 'Próxima terça às 10h', NOW, TZ)).toBe('2026-12-15T13:00:00.000Z')
+    expect(reconcileMeetingAt('2026-12-15T13:00:00.000Z', 'Terça, 15/12, às 10h', NOW, TZ)).toBe('2026-12-15T13:00:00.000Z')
+    expect(reconcileMeetingAt('2026-12-15T13:00:00.000Z', 'Terça dia 15 às 10h', NOW, TZ)).toBe('2026-12-15T13:00:00.000Z')
+  })
+
   it('mantém quando o dia da semana já bate', () => {
     expect(reconcileMeetingAt('2026-12-07T18:00:00.000Z', 'Segunda às 15h', NOW, TZ)).toBe('2026-12-07T18:00:00.000Z')
   })
