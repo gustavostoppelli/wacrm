@@ -654,6 +654,37 @@ describe('dispatchInboundToAiReply — meeting scheduling creates a missing deal
     })
   })
 
+  it('usa o e-mail guardado no contato quando a marcação do modelo vem sem e-mail (evento e link saem mesmo assim)', async () => {
+    h.state.existingDeal = null
+    h.state.contactRow = { name: 'Ana', phone: '5521999990000', email: 'guardado@example.com' }
+    h.state.meetingStage = { id: 'stage-meeting-scheduled' }
+    h.generateReply.mockResolvedValue(meetingReply({ meetingEmail: null }))
+
+    await dispatchInboundToAiReply(ARGS)
+
+    expect(h.state.meetingIntentInserts).toHaveLength(1)
+    expect(h.state.meetingIntentInserts[0]).toMatchObject({ meeting_email: 'guardado@example.com' })
+    expect(h.createEventForAccount).toHaveBeenCalledWith(
+      expect.anything(),
+      'acct-1',
+      expect.objectContaining({ attendeeEmail: 'guardado@example.com' }),
+    )
+    const sentTexts = h.engineSendText.mock.calls.map((c) => c[0].text)
+    expect(sentTexts).toContain('Aqui está o link da nossa reunião: https://meet.google.com/test-link')
+  })
+
+  it('sem e-mail na marcação e sem e-mail no contato: não cria evento nem intenção (continua exigindo o e-mail)', async () => {
+    h.state.existingDeal = null
+    h.state.contactRow = { name: 'Ana', phone: '5521999990000', email: null }
+    h.state.meetingStage = { id: 'stage-meeting-scheduled' }
+    h.generateReply.mockResolvedValue(meetingReply({ meetingEmail: null }))
+
+    await dispatchInboundToAiReply(ARGS)
+
+    expect(h.state.meetingIntentInserts).toHaveLength(0)
+    expect(h.createEventForAccount).not.toHaveBeenCalled()
+  })
+
   it('leaves the intent unresolved (does not mark it completed) when the deal cannot be created', async () => {
     h.state.existingDeal = null
     h.resolvePipelineAndStage.mockRejectedValue(new Error('no pipelines yet'))

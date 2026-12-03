@@ -413,6 +413,22 @@ async function recordMeetingScheduled(
     config: AiConfig
   },
 ): Promise<void> {
+  // Sem e-mail na marcação, nada de evento nem de link. O modelo às vezes
+  // esquece o e-mail na tag mesmo tendo ele no contexto (teste de
+  // 03/12/2026: confirmou a remarcação, a data mudou, mas o link nunca saiu).
+  // Não pode depender dele: cai no e-mail já guardado no contato.
+  let meetingEmail = args.meetingEmail
+  if (!meetingEmail && args.meetingAt) {
+    const { data: contactRow } = await db
+      .from('contacts')
+      .select('email')
+      .eq('id', args.contactId)
+      .maybeSingle()
+    const saved = (contactRow?.email as string | null | undefined)?.trim()
+    meetingEmail = saved || null
+  }
+  args = { ...args, meetingEmail }
+
   // Record the intent (time + email) BEFORE attempting any side effect
   // below (deal/stage/calendar/message) -- it must exist even if
   // everything after this fails, so the daily reconciliation job has
