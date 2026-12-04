@@ -809,6 +809,12 @@
     },
     "settings": {
       "managePipeline": "파이프라인 관리",
+      "pipelineOrder": "파이프라인 순서",
+      "moveUp": "위로",
+      "moveDown": "아래로",
+      "pipelinePosition": "파이프라인 {n}/{total}",
+      "toastFailedReorderPipeline": "파이프라인 순서 변경 실패",
+      "toastPipelineReordered": "파이프라인 순서가 업데이트되었습니다",
       "deletePipeline": "파이프라인 삭제",
       "deletePipelineDesc": "이 파이프라인의 모든 딜이 보관 처리됩니다. 되돌릴 수 없습니다.",
       "cancel": "취소",

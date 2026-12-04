@@ -809,6 +809,12 @@
     },
     "settings": {
       "managePipeline": "Gerenciar funil",
+      "pipelineOrder": "Ordem do funil",
+      "moveUp": "Subir",
+      "moveDown": "Descer",
+      "pipelinePosition": "Funil {n} de {total}",
+      "toastFailedReorderPipeline": "Falha ao reordenar os funis",
+      "toastPipelineReordered": "Ordem dos funis atualizada",
       "deletePipeline": "Excluir funil",
       "deletePipelineDesc": "Isso arquivará todos os negócios deste funil. Não pode ser desfeito.",
       "cancel": "Cancelar",

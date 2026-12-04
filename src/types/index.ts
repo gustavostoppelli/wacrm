@@ -414,6 +414,8 @@ export interface Pipeline {
   user_id: string;
   name: string;
   created_at: string;
+  /** Ordem na lista de funis (migration 087). NULL = fim da lista. */
+  position?: number | null;
 }
 
 export interface PipelineStage {

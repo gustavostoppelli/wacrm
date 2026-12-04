@@ -809,6 +809,12 @@
     },
     "settings": {
       "managePipeline": "Manage Pipeline",
+      "pipelineOrder": "Pipeline order",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "pipelinePosition": "Pipeline {n} of {total}",
+      "toastFailedReorderPipeline": "Failed to reorder pipelines",
+      "toastPipelineReordered": "Pipeline order updated",
       "deletePipeline": "Delete Pipeline",
       "deletePipelineDesc": "This will archive all deals in this pipeline. This cannot be undone.",
       "cancel": "Cancel",

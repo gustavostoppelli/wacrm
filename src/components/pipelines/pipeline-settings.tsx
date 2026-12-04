@@ -40,6 +40,8 @@ import {
   Plus,
   GripVertical,
   AlertTriangle,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -61,6 +63,8 @@ interface PipelineSettingsProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pipeline: Pipeline;
+  /** Todos os funis da conta, na ordem atual (pra mover este pra cima/baixo). */
+  pipelines: Pipeline[];
   stages: PipelineStage[];
   onPipelinesChanged: () => void;
   onStagesChanged: () => void;
@@ -71,6 +75,7 @@ export function PipelineSettings({
   open,
   onOpenChange,
   pipeline,
+  pipelines,
   stages,
   onPipelinesChanged,
   onStagesChanged,
@@ -149,6 +154,27 @@ export function PipelineSettings({
     onPipelinesChanged();
     onStagesChanged();
     toast.success(t("toastSaved"));
+  }
+
+  // Move este funil uma posição pra cima (-1) ou pra baixo (+1) na lista. Regrava a
+  // posição de TODOS (0..n-1), então funis sem posição também ficam organizados.
+  const pipelineIndex = pipelines.findIndex((p) => p.id === pipeline.id);
+  async function handleMovePipeline(delta: -1 | 1) {
+    const target = pipelineIndex + delta;
+    if (pipelineIndex < 0 || target < 0 || target >= pipelines.length) return;
+    const reordered = [...pipelines];
+    [reordered[pipelineIndex], reordered[target]] = [reordered[target], reordered[pipelineIndex]];
+    const results = await Promise.all(
+      reordered.map((p, i) =>
+        supabase.from("pipelines").update({ position: i }).eq("id", p.id),
+      ),
+    );
+    if (results.some((r) => r.error)) {
+      toast.error(t("toastFailedReorderPipeline"));
+      return;
+    }
+    onPipelinesChanged();
+    toast.success(t("toastPipelineReordered"));
   }
 
   async function handleAddStage() {
@@ -259,6 +285,39 @@ export function PipelineSettings({
                   className="border-border bg-muted text-foreground"
                 />
               </div>
+
+              {pipelines.length > 1 && (
+                <div className="grid gap-2">
+                  <Label className="text-muted-foreground">{t("pipelineOrder")}</Label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={pipelineIndex <= 0}
+                      onClick={() => handleMovePipeline(-1)}
+                      className="border-border bg-transparent text-muted-foreground hover:bg-muted"
+                    >
+                      <ArrowUp className="mr-1 h-3.5 w-3.5" />
+                      {t("moveUp")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={pipelineIndex < 0 || pipelineIndex >= pipelines.length - 1}
+                      onClick={() => handleMovePipeline(1)}
+                      className="border-border bg-transparent text-muted-foreground hover:bg-muted"
+                    >
+                      <ArrowDown className="mr-1 h-3.5 w-3.5" />
+                      {t("moveDown")}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      {t("pipelinePosition", { n: pipelineIndex + 1, total: pipelines.length })}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("stages")}</Label>

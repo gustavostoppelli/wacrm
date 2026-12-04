@@ -109,6 +109,8 @@ export default function PipelinesPage() {
     const { data, error } = await supabase
       .from("pipelines")
       .select("*")
+      // Ordem escolhida pelo usuário (migração 087); sem posição vai pro fim, por data.
+      .order("position", { ascending: true, nullsFirst: false })
       .order("created_at");
     if (error) {
       console.error("Failed to load pipelines:", error.message);
@@ -625,6 +627,7 @@ export default function PipelinesPage() {
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           pipeline={selectedPipeline}
+          pipelines={pipelines}
           stages={stages}
           onPipelinesChanged={refreshPipelines}
           onStagesChanged={refreshStages}
