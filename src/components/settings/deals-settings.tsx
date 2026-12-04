@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Coins, Loader2 } from "lucide-react";
+import { Coins, GitBranch, Loader2 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -41,6 +41,56 @@ export function DealsSettings() {
   const [selected, setSelected] = useState(defaultCurrency);
   const [saving, setSaving] = useState(false);
   const t = useTranslations("Settings.deals");
+
+  // Funil padrão de entrada (migração 086): para onde vão os leads novos quando a
+  // origem não informa o funil. "" = o mais antigo da conta (comportamento anterior).
+  const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
+  const [savedPipeline, setSavedPipeline] = useState("");
+  const [pipelineSel, setPipelineSel] = useState("");
+  const [savingPipeline, setSavingPipeline] = useState(false);
+
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: list }, { data: acc }] = await Promise.all([
+        supabase
+          .from("pipelines")
+          .select("id, name")
+          .eq("account_id", accountId)
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("accounts")
+          .select("default_pipeline_id")
+          .eq("id", accountId)
+          .maybeSingle(),
+      ]);
+      if (cancelled) return;
+      setPipelines((list ?? []) as { id: string; name: string }[]);
+      const cur = (acc as { default_pipeline_id?: string | null } | null)?.default_pipeline_id ?? "";
+      setSavedPipeline(cur);
+      setPipelineSel(cur);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, supabase]);
+
+  async function handleSavePipeline() {
+    if (!accountId) return;
+    setSavingPipeline(true);
+    const { error } = await supabase
+      .from("accounts")
+      .update({ default_pipeline_id: pipelineSel || null })
+      .eq("id", accountId);
+    setSavingPipeline(false);
+    if (error) {
+      toast.error(t("pipelineSaveFailed"));
+      return;
+    }
+    setSavedPipeline(pipelineSel);
+    toast.success(t("pipelineSaveSuccess"));
+  }
 
   // Keep the select in sync once the profile (and its account default)
   // resolves, and after a save round-trips through refreshProfile.
@@ -114,6 +164,52 @@ export function DealsSettings() {
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  {t("saving")}
+                </>
+              ) : (
+                t("save")
+              )}
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-foreground">
+            <GitBranch className="size-4 text-primary" />
+            {t("defaultPipeline")}
+          </CardTitle>
+          <CardDescription className="text-muted-foreground">
+            {t("defaultPipelineDesc")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 sm:max-w-xs">
+            <Label className="text-muted-foreground">{t("pipelineLabel")}</Label>
+            <select
+              value={pipelineSel}
+              onChange={(e) => setPipelineSel(e.target.value)}
+              disabled={!canEditSettings}
+              className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
+            >
+              <option value="">{t("pipelineOldest")}</option>
+              {pipelines.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {canEditSettings && (
+            <Button
+              onClick={handleSavePipeline}
+              disabled={savingPipeline || pipelineSel === savedPipeline}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {savingPipeline ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
                   {t("saving")}

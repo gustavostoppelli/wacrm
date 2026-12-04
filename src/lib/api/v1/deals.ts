@@ -123,13 +123,30 @@ export async function resolvePipelineAndStage(
   pipelineName?: string | null,
   stageName?: string | null
 ): Promise<{ pipelineId: string; stageId: string }> {
+  // Sem nome de funil: usa o "funil padrão de entrada" da conta (Configurações →
+  // Negócios, accounts.default_pipeline_id). Sem esse padrão, cai no funil mais
+  // antigo, como sempre foi. Se a coluna ainda não existir (migração 086 não
+  // rodada) a leitura falha e também cai no mais antigo, sem quebrar nada.
+  let defaultPipelineId: string | null = null;
+  if (!pipelineName) {
+    const { data: acc } = await db
+      .from('accounts')
+      .select('default_pipeline_id')
+      .eq('id', accountId)
+      .maybeSingle();
+    defaultPipelineId =
+      (acc as { default_pipeline_id?: string | null } | null)?.default_pipeline_id ?? null;
+  }
+
   let pipelineQuery = db
     .from('pipelines')
     .select('id, name')
     .eq('account_id', accountId);
   pipelineQuery = pipelineName
     ? pipelineQuery.ilike('name', pipelineName)
-    : pipelineQuery.order('created_at', { ascending: true });
+    : defaultPipelineId
+      ? pipelineQuery.eq('id', defaultPipelineId)
+      : pipelineQuery.order('created_at', { ascending: true });
 
   const { data: pipelines, error: pipelineErr } = await pipelineQuery.limit(1);
   if (pipelineErr) {

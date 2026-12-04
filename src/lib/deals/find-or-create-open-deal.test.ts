@@ -44,6 +44,11 @@ function makeDb(opts: {
           select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: opts.contactRow ?? null, error: null }) }) }),
         }
       }
+      if (table === 'accounts') {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { default_pipeline_id: null }, error: null }) }) }),
+        }
+      }
       if (table === 'pipelines') {
         const chain = { select: () => chain, eq: () => chain, ilike: () => chain, order: () => chain, limit: () => Promise.resolve({ data: opts.pipelineRows ?? [{ id: 'pipe-1', name: 'Default' }], error: null }) }
         return chain

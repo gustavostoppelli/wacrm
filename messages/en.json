@@ -2017,7 +2017,13 @@
       "save": "Save",
       "saving": "Saving...",
       "saveFailed": "Failed to save default currency",
-      "saveSuccess": "Default currency updated"
+      "saveSuccess": "Default currency updated",
+      "defaultPipeline": "Default intake pipeline",
+      "defaultPipelineDesc": "New leads (site form, Meta, WhatsApp, integrations) land in this pipeline, in its first column, when the source doesn't name one. Existing deals don't move.",
+      "pipelineLabel": "Pipeline",
+      "pipelineOldest": "Oldest in the account (previous default)",
+      "pipelineSaveFailed": "Failed to save the default pipeline",
+      "pipelineSaveSuccess": "Default pipeline updated"
     },
     "notifications": {
       "title": "Notifications",

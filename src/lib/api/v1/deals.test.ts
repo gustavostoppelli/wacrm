@@ -84,7 +84,11 @@ describe('resolveSource', () => {
 describe('resolvePipelineAndStage', () => {
   // Minimal fake of the chainable Supabase query builder — enough
   // surface for resolvePipelineAndStage's two queries, nothing more.
-  function fakeDb(pipelineRows: unknown[], stageRows: unknown[]) {
+  function fakeDb(
+    pipelineRows: unknown[],
+    stageRows: unknown[],
+    defaultPipelineId: string | null = null
+  ) {
     let call = 0;
     const chain = (rows: unknown[]) => {
       const builder: Record<string, unknown> = {};
@@ -97,7 +101,15 @@ describe('resolvePipelineAndStage', () => {
       return builder;
     };
     return {
-      from: () => {
+      from: (table: string) => {
+        if (table === 'accounts') {
+          const b: Record<string, unknown> = {};
+          b.select = () => b;
+          b.eq = () => b;
+          b.maybeSingle = () =>
+            Promise.resolve({ data: { default_pipeline_id: defaultPipelineId }, error: null });
+          return b;
+        }
         call += 1;
         return chain(call === 1 ? pipelineRows : stageRows);
       },
@@ -112,6 +124,27 @@ describe('resolvePipelineAndStage', () => {
     await expect(
       resolvePipelineAndStage(db, 'acc', 'Sales Pipeline', 'Novo Lead')
     ).resolves.toEqual({ pipelineId: 'p1', stageId: 's1' });
+  });
+
+  it('sem nome de funil usa o funil padrão de entrada da conta', async () => {
+    const eqCalls: unknown[][] = [];
+    const base = fakeDb([{ id: 'p2', name: 'Leads' }], [{ id: 's9', name: 'Novo Lead' }], 'p2');
+    const db = {
+      from: (t: string) => {
+        const b = (base as unknown as { from: (t: string) => Record<string, unknown> }).from(t);
+        const eq = b.eq as (...a: unknown[]) => unknown;
+        b.eq = (...a: unknown[]) => {
+          eqCalls.push(a);
+          return eq(...a);
+        };
+        return b;
+      },
+    } as unknown as SupabaseClient;
+    await expect(resolvePipelineAndStage(db, 'acc', undefined, undefined)).resolves.toEqual({
+      pipelineId: 'p2',
+      stageId: 's9',
+    });
+    expect(eqCalls).toContainEqual(['id', 'p2']);
   });
 
   it('throws a 400 DealError when no pipeline matches', async () => {

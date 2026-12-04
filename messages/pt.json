@@ -2017,7 +2017,13 @@
       "save": "Salvar",
       "saving": "Salvando...",
       "saveFailed": "Falha ao salvar a moeda padrão",
-      "saveSuccess": "Moeda padrão atualizada"
+      "saveSuccess": "Moeda padrão atualizada",
+      "defaultPipeline": "Funil padrão de entrada",
+      "defaultPipelineDesc": "Os leads novos (formulário do site, Meta, WhatsApp, integrações) entram neste funil, na primeira coluna, quando a origem não informa o funil. Negócios que já existem não mudam de funil.",
+      "pipelineLabel": "Funil",
+      "pipelineOldest": "Mais antigo da conta (padrão antigo)",
+      "pipelineSaveFailed": "Falha ao salvar o funil padrão",
+      "pipelineSaveSuccess": "Funil padrão atualizado"
     },
     "notifications": {
       "title": "Notificações",

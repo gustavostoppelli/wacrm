@@ -2017,7 +2017,13 @@
       "save": "저장",
       "saving": "저장 중...",
       "saveFailed": "기본 통화를 저장하지 못했습니다",
-      "saveSuccess": "기본 통화가 업데이트되었습니다"
+      "saveSuccess": "기본 통화가 업데이트되었습니다",
+      "defaultPipeline": "기본 유입 파이프라인",
+      "defaultPipelineDesc": "출처가 파이프라인을 지정하지 않으면 새 리드(사이트 양식, Meta, WhatsApp, 연동)가 이 파이프라인의 첫 번째 열로 들어옵니다. 기존 거래는 이동하지 않습니다.",
+      "pipelineLabel": "파이프라인",
+      "pipelineOldest": "계정에서 가장 오래된 것(이전 기본값)",
+      "pipelineSaveFailed": "기본 파이프라인 저장 실패",
+      "pipelineSaveSuccess": "기본 파이프라인이 업데이트되었습니다"
     },
     "notifications": {
       "title": "알림",
