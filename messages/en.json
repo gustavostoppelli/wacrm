@@ -702,7 +702,10 @@
       "filterByAssignee": "Assigned to",
       "filterAllAssignees": "All",
       "filterUnassigned": "Unassigned",
-      "searchDealPlaceholder": "Search deal..."
+      "searchDealPlaceholder": "Search deal...",
+      "filterByTags": "Tags",
+      "clearTagFilter": "Clear",
+      "filterTagsEmpty": "No deal tags yet"
     },
     "board": {
       "dropDealHere": "Drop a deal here",

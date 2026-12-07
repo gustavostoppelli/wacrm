@@ -702,7 +702,10 @@
       "filterByAssignee": "담당자",
       "filterAllAssignees": "전체",
       "filterUnassigned": "담당자 없음",
-      "searchDealPlaceholder": "딜 검색..."
+      "searchDealPlaceholder": "딜 검색...",
+      "filterByTags": "태그",
+      "clearTagFilter": "지우기",
+      "filterTagsEmpty": "딜 태그 없음"
     },
     "board": {
       "dropDealHere": "여기에 딜을 놓으세요",

@@ -31,7 +31,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { GitBranch, Plus, ChevronDown, Settings, Users, Search } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DealTagPicker } from "@/components/pipelines/deal-tag-picker";
+import { filterDealsByTags } from "@/lib/deals/tags";
+import { GitBranch, Plus, ChevronDown, Settings, Users, Search, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
@@ -61,7 +64,7 @@ export default function PipelinesPage() {
   const supabase = createClient();
   const canEditSettings = useCan("edit-settings");
   const canCreateDeals = useCan("send-messages");
-  const { accountId } = useAuth();
+  const { accountId, dealTagsEnabled } = useAuth();
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
@@ -89,6 +92,11 @@ export default function PipelinesPage() {
   // stored doesn't block a match). Combines with assigneeFilter (both
   // must pass).
   const [dealSearch, setDealSearch] = useState("");
+
+  // Tag filter (only when the account has deal tags enabled). OR match;
+  // empty = no filtering. Tags are fetched only when the feature is on.
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [dealTagOptions, setDealTagOptions] = useState<Tag[]>([]);
 
   // Dialog / sheet state
   const [newPipelineOpen, setNewPipelineOpen] = useState(false);
@@ -265,6 +273,26 @@ export default function PipelinesPage() {
     };
   }, [accountId, supabase]);
 
+  useEffect(() => {
+    if (!dealTagsEnabled) {
+      setDealTagOptions([]);
+      setTagFilter([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("tags")
+        .select("*")
+        .in("applies_to", ["deal", "both"])
+        .order("name");
+      if (!cancelled) setDealTagOptions((data ?? []) as Tag[]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [dealTagsEnabled, supabase]);
+
   // The Select's trigger doesn't derive its display text from the
   // matching SelectItem's children on its own — it must be passed
   // explicitly, or picking a member showed the raw uuid instead of
@@ -295,8 +323,10 @@ export default function PipelinesPage() {
       });
     }
 
-    return result;
-  }, [deals, assigneeFilter, dealSearch]);
+    // Applied last. Analytics shares this list, same as the assignee and
+    // search filters, so the numbers always match what the board shows.
+    return filterDealsByTags(result, dealTagsEnabled ? tagFilter : []);
+  }, [deals, assigneeFilter, dealSearch, tagFilter, dealTagsEnabled]);
 
   // Load stages + deals whenever selected pipeline changes.
   // Clearing on no-selection is a legitimate sync with URL/prop
@@ -526,6 +556,45 @@ export default function PipelinesPage() {
               className="w-[220px] border-border bg-card pl-8 text-foreground"
             />
           </div>
+
+          {dealTagsEnabled && (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    className="shrink-0 border-border bg-card text-foreground hover:bg-muted"
+                  />
+                }
+              >
+                <Filter className="size-4 text-muted-foreground" />
+                {t("filterByTags")}
+                {tagFilter.length > 0 && <span>({tagFilter.length})</span>}
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 gap-2 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-popover-foreground">
+                    {t("filterByTags")}
+                  </span>
+                  {tagFilter.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTagFilter([])}
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {t("clearTagFilter")}
+                    </button>
+                  )}
+                </div>
+                <DealTagPicker
+                  tags={dealTagOptions}
+                  selectedIds={tagFilter}
+                  onChange={setTagFilter}
+                  emptyText={t("filterTagsEmpty")}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

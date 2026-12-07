@@ -702,7 +702,10 @@
       "filterByAssignee": "Atribuído a",
       "filterAllAssignees": "Todos",
       "filterUnassigned": "Não atribuído",
-      "searchDealPlaceholder": "Buscar negócio..."
+      "searchDealPlaceholder": "Buscar negócio...",
+      "filterByTags": "Etiquetas",
+      "clearTagFilter": "Limpar",
+      "filterTagsEmpty": "Nenhuma etiqueta de negócio"
     },
     "board": {
       "dropDealHere": "Solte um negócio aqui",
