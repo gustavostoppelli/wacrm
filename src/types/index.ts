@@ -129,6 +129,7 @@ export interface Tag {
   user_id: string;
   name: string;
   color: string;
+  applies_to?: 'contact' | 'deal' | 'both';
   created_at: string;
 }
 
@@ -482,6 +483,7 @@ export interface Deal {
   campaign?: string | null;
   /** Free-text city/region, e.g. "Petrópolis, Porto Alegre/RS". */
   city?: string | null;
+  tags?: Tag[];
   /** 0-100. wacrm never computes this -- set by whatever created the
    *  deal (public API, an automation, or a human in the form). */
   lead_score?: number | null;
