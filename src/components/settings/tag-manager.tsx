@@ -26,6 +26,10 @@ import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import type { Tag } from '@/types';
 
+type TagScope = 'contact' | 'deal' | 'both';
+
+const SCOPE_OPTIONS: TagScope[] = ['contact', 'deal', 'both'];
+
 const PRESET_COLORS = [
   { name: 'red', value: '#ef4444' },
   { name: 'orange', value: '#f97316' },
@@ -45,7 +49,7 @@ const PRESET_COLORS = [
 export function TagManager() {
   const t = useTranslations('Settings.tagsAndFields');
   const supabase = createClient();
-  const { user, accountId, loading: authLoading } = useAuth();
+  const { user, accountId, loading: authLoading, dealTagsEnabled } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -55,6 +59,7 @@ export function TagManager() {
   const [deleting, setDeleting] = useState(false);
   const [newTagName, setNewTagName] = useState('');
   const [selectedColor, setSelectedColor] = useState(PRESET_COLORS[3].value);
+  const [appliesTo, setAppliesTo] = useState<TagScope>('contact');
 
   useEffect(() => {
     if (authLoading) return;
@@ -85,6 +90,12 @@ export function TagManager() {
     }
   }
 
+  function scopeLabel(scope: TagScope): string {
+    if (scope === 'deal') return t('scopeDeal');
+    if (scope === 'both') return t('scopeBoth');
+    return t('scopeContact');
+  }
+
   async function handleCreate() {
     if (!newTagName.trim()) {
       toast.error(t('nameRequired'));
@@ -105,6 +116,9 @@ export function TagManager() {
         account_id: accountId,
         name: newTagName.trim(),
         color: selectedColor,
+        // Only sent when the account has the deal-tags flag, so the app
+        // keeps working against a database without migration 089.
+        ...(dealTagsEnabled ? { applies_to: appliesTo } : {}),
       });
 
       if (error) throw error;
@@ -112,6 +126,7 @@ export function TagManager() {
       toast.success(t('tagCreated'));
       setNewTagName('');
       setSelectedColor(PRESET_COLORS[3].value);
+      setAppliesTo('contact');
       await fetchTags(user.id);
     } catch (err) {
       console.error('Create error:', err);
@@ -185,6 +200,11 @@ export function TagManager() {
                       style={{ backgroundColor: tag.color }}
                     />
                     {tag.name}
+                    {dealTagsEnabled && (
+                      <span className="rounded-full bg-black/10 px-1.5 text-[10px] font-normal uppercase tracking-wide dark:bg-white/10">
+                        {scopeLabel(tag.applies_to ?? 'contact')}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => confirmDelete(tag)}
@@ -233,6 +253,32 @@ export function TagManager() {
                   />
                 ))}
               </div>
+              {dealTagsEnabled && (
+                <div
+                  role="radiogroup"
+                  aria-label={t('tagScope')}
+                  className="flex items-center gap-1 rounded-md border border-border p-0.5"
+                >
+                  {SCOPE_OPTIONS.map((scope) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      role="radio"
+                      aria-checked={appliesTo === scope}
+                      onClick={() => setAppliesTo(scope)}
+                      disabled={saving}
+                      className={cn(
+                        'rounded px-2 py-1 text-xs transition-colors',
+                        appliesTo === scope
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {scopeLabel(scope)}
+                    </button>
+                  ))}
+                </div>
+              )}
               <Button
                 variant="outline"
                 size="sm"

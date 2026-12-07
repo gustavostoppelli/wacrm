@@ -48,7 +48,7 @@ export function ContactForm({
 }: ContactFormProps) {
   const t = useTranslations('Contacts.form');
   const supabase = createClient();
-  const { accountId } = useAuth();
+  const { accountId, dealTagsEnabled } = useAuth();
   const isEdit = !!contact;
 
   const [name, setName] = useState('');
@@ -106,10 +106,10 @@ export function ContactForm({
 
   async function fetchTags() {
     setLoadingTags(true);
-    const { data } = await supabase
-      .from('tags')
-      .select('*')
-      .order('name');
+    // Hide deal-only tags, only when the account has the deal-tags flag.
+    let query = supabase.from('tags').select('*').order('name');
+    if (dealTagsEnabled) query = query.in('applies_to', ['contact', 'both']);
+    const { data } = await query;
     if (data) setTags(data);
     setLoadingTags(false);
   }

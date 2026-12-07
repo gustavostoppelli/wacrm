@@ -58,7 +58,7 @@ export function ContactDetailView({
 }: ContactDetailViewProps) {
   const t = useTranslations('Contacts.detailView');
   const supabase = createClient();
-  const { accountId, defaultCurrency } = useAuth();
+  const { accountId, defaultCurrency, dealTagsEnabled } = useAuth();
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,8 +136,11 @@ export function ContactDetailView({
   const fetchTags = useCallback(async () => {
     if (!contactId) return;
 
+    // Hide deal-only tags, only when the account has the deal-tags flag.
+    let tagsQuery = supabase.from('tags').select('*').order('name');
+    if (dealTagsEnabled) tagsQuery = tagsQuery.in('applies_to', ['contact', 'both']);
     const [tagsRes, contactTagsRes] = await Promise.all([
-      supabase.from('tags').select('*').order('name'),
+      tagsQuery,
       supabase.from('contact_tags').select('tag_id').eq('contact_id', contactId),
     ]);
 
@@ -145,7 +148,7 @@ export function ContactDetailView({
     if (contactTagsRes.data) {
       setContactTagIds(contactTagsRes.data.map((ct) => ct.tag_id));
     }
-  }, [contactId, supabase]);
+  }, [contactId, supabase, dealTagsEnabled]);
 
   const fetchNotes = useCallback(async () => {
     if (!contactId) return;

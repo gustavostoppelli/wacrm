@@ -283,6 +283,7 @@ function useResources(): AutomationResources {
 }
 
 function ResourcesProvider({ children }: { children: ReactNode }) {
+  const { dealTagsEnabled } = useAuth()
   const [tags, setTags] = useState<TagRecord[]>([])
   const [members, setMembers] = useState<AccountMember[]>([])
   const [templates, setTemplates] = useState<MessageTemplate[]>([])
@@ -299,10 +300,15 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
     // scopes them to the caller's account. Only APPROVED templates can
     // actually be sent (anything else 400s at send time), matching the
     // broadcast picker.
+    // Contact-side tag picker: hide deal-only tags, only when the account has
+    // the deal-tags flag (applies_to exists only after migration 089).
+    let tagsQuery = supabase.from("tags").select("*").order("name")
+    if (dealTagsEnabled) tagsQuery = tagsQuery.in("applies_to", ["contact", "both"])
+
     void (async () => {
       const [tagsRes, templatesRes, customFieldsRes, pipelinesRes, stagesRes, webhooksRes] =
         await Promise.all([
-          supabase.from("tags").select("*").order("name"),
+          tagsQuery,
           supabase
             .from("message_templates")
             .select("*")
@@ -342,7 +348,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [dealTagsEnabled])
 
   function addTag(tag: TagRecord) {
     setTags((prev) =>

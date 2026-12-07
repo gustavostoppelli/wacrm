@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/hooks/use-auth';
 
 type AudienceType = 'all' | 'tags' | 'custom_field' | 'csv';
 type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -47,6 +48,7 @@ export function Step2SelectAudience({
   onBack,
 }: Step2Props) {
   const t = useTranslations('Broadcasts.wizard');
+  const { dealTagsEnabled } = useAuth();
 
   const OPERATOR_OPTIONS = useMemo<{ value: CustomFieldOperator; label: string }[]>(() => [
     { value: 'is', label: t('selectAudience.operatorIs') },
@@ -99,14 +101,17 @@ export function Step2SelectAudience({
       setLoadingTags(true);
       try {
         const supabase = createClient();
-        const { data } = await supabase.from('tags').select('*').order('name');
+        // Hide deal-only tags, only when the account has the deal-tags flag.
+        let query = supabase.from('tags').select('*').order('name');
+        if (dealTagsEnabled) query = query.in('applies_to', ['contact', 'both']);
+        const { data } = await query;
         setTags(data ?? []);
       } finally {
         setLoadingTags(false);
       }
     }
     fetchTags();
-  }, []);
+  }, [dealTagsEnabled]);
 
   // Lazy-load custom fields only when that audience type is active.
   useEffect(() => {
