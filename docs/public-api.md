@@ -279,7 +279,7 @@ curl -X POST https://your-crm.example.com/api/v1/deals \
   best-effort: a failure never blocks deal creation.
 
 - `tags` (array of strings, optional): tag **names** to apply to the deal,
-  e.g. `["Lip Lift"]`. Matching is case- and accent-insensitive and only
+  e.g. `["Plano Premium"]`. Matching is case- and accent-insensitive and only
   considers tags that already exist in the account with `applies_to`
   `deal` or `both`. The API never creates tags; names that do not match
   come back in `tags_unknown`. Applied on both the create and the
@@ -299,7 +299,7 @@ Response (201):
     "notes": "…", "status": "active",
     "pipeline_id": "…", "stage_id": "…", "contact_id": "…",
     "created_at": "…", "contact_created": true,
-    "tags": ["Lip Lift"], "tags_unknown": ["Inexistente"]
+    "tags": ["Plano Premium"], "tags_unknown": ["Inexistente"]
   }
 }
 ```

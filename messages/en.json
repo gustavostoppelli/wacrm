@@ -446,7 +446,7 @@
     },
     "tags": {
       "title": "Deals by tag",
-      "description": "How many deals and how much was won for each tag (e.g. procedure). A deal with two tags counts under both.",
+      "description": "How many deals and how much was won for each tag (e.g. product, service or interest). A deal with two tags counts under both.",
       "tag": "Tag",
       "total": "Deals",
       "open": "Open",

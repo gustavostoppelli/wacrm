@@ -3,7 +3,7 @@
 --
 -- Etiquetas no NEGÓCIO (hoje só existem no contato, via contact_tags).
 -- Reusa a tabela `tags` (por conta, criadas por admin), agora com `applies_to`. Um negócio
--- aceita várias etiquetas. Ex.: procedimento de interesse numa clínica.
+-- aceita várias etiquetas. Ex.: produto ou serviço de interesse.
 --
 -- Idempotent -- safe to run multiple times.
 -- ============================================================

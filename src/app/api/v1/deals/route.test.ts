@@ -162,16 +162,16 @@ describe('POST /api/v1/deals tags', () => {
     (requireApiKey as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       supabase: makePostSupabaseStub({
         featureFlags: { deal_tags: true },
-        accountTags: [{ id: 't1', name: 'Lip Lift' }],
+        accountTags: [{ id: 't1', name: 'Plano Premium' }],
         tagsInCalls,
         upserts,
       }),
       accountId: 'acct-1',
     });
-    const res = await POST(postReq({ tags: ['lip lift', 'Inexistente'] }));
+    const res = await POST(postReq({ tags: ['plano premium', 'Inexistente'] }));
     expect(res.status).toBe(201);
     const body = await res.json();
-    expect(body.data.tags).toEqual(['Lip Lift']);
+    expect(body.data.tags).toEqual(['Plano Premium']);
     expect(body.data.tags_unknown).toEqual(['Inexistente']);
     expect(upserts).toEqual([[{ deal_id: 'd1', tag_id: 't1' }]]);
     expect(tagsInCalls).toContainEqual(['applies_to', ['deal', 'both']]);
@@ -183,17 +183,17 @@ describe('POST /api/v1/deals tags', () => {
     (requireApiKey as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       supabase: makePostSupabaseStub({
         featureFlags: { deal_tags: 'true' },
-        accountTags: [{ id: 't1', name: 'Lip Lift' }],
+        accountTags: [{ id: 't1', name: 'Plano Premium' }],
         tagsInCalls,
         upserts,
       }),
       accountId: 'acct-1',
     });
-    const res = await POST(postReq({ tags: ['Lip Lift', 'Outra'] }));
+    const res = await POST(postReq({ tags: ['Plano Premium', 'Outra'] }));
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.data.tags).toEqual([]);
-    expect(body.data.tags_unknown).toEqual(['Lip Lift', 'Outra']);
+    expect(body.data.tags_unknown).toEqual(['Plano Premium', 'Outra']);
     expect(upserts).toEqual([]);
     expect(tagsInCalls).toEqual([]);
   });
@@ -208,18 +208,18 @@ describe('POST /api/v1/deals tags', () => {
     (requireApiKey as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       supabase: makePostSupabaseStub({
         featureFlags: { deal_tags: true },
-        accountTags: [{ id: 't1', name: 'Lip Lift' }],
+        accountTags: [{ id: 't1', name: 'Plano Premium' }],
         upserts,
       }),
       accountId: 'acct-1',
     });
     const res = await POST(
-      postReq({ reuse_open_deal: true, tags: ['Lip Lift'] })
+      postReq({ reuse_open_deal: true, tags: ['Plano Premium'] })
     );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.reused).toBe(true);
-    expect(body.data.tags).toEqual(['Lip Lift']);
+    expect(body.data.tags).toEqual(['Plano Premium']);
     expect(upserts).toEqual([[{ deal_id: 'd1', tag_id: 't1' }]]);
   });
 
@@ -234,7 +234,7 @@ describe('POST /api/v1/deals tags', () => {
       }),
       accountId: 'acct-1',
     });
-    const res = await POST(postReq({ tags: ['Lip Lift'] }));
+    const res = await POST(postReq({ tags: ['Plano Premium'] }));
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.data.tags).toEqual([]);

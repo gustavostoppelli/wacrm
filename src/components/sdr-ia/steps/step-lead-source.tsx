@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import type { WizardDraft } from "../sdr-ia-wizard";
@@ -26,16 +27,16 @@ export function StepLeadSource({
   onChange: (patch: Partial<WizardDraft>) => void;
 }) {
   const t = useTranslations("SdrIa.wizard.leadSource");
+  const { dealTagsEnabled } = useAuth();
   const [tags, setTags] = useState<Tag[]>([]);
   const [stages, setStages] = useState<StageOption[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("tags")
-      .select("id, name")
-      .order("name")
-      .then(({ data }) => setTags(data ?? []));
+    // Hide deal-only tags, only when the account has the deal-tags flag.
+    let tagsQuery = supabase.from("tags").select("id, name").order("name");
+    if (dealTagsEnabled) tagsQuery = tagsQuery.in("applies_to", ["contact", "both"]);
+    tagsQuery.then(({ data }) => setTags(data ?? []));
 
     supabase
       .from("pipeline_stages")
@@ -54,7 +55,7 @@ export function StepLeadSource({
           }),
         );
       });
-  }, []);
+  }, [dealTagsEnabled]);
 
   const eligibleStageIds = draft.eligibleStageIds ?? [];
   const toggleStage = (stageId: string) => {

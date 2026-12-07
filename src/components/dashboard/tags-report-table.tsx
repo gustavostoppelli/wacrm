@@ -21,7 +21,7 @@ interface TagsReportTableProps {
   currency: string
 }
 
-/** Deals grouped by tag (e.g. procedure). A deal with two tags counts
+/** Deals grouped by tag (e.g. product, service or interest). A deal with two tags counts
  *  under both; deals without a tag fall into a "no tag" row. */
 export function TagsReportTable({ rows, loading, currency }: TagsReportTableProps) {
   const t = useTranslations("Reports.tags")

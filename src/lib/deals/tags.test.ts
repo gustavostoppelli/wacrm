@@ -12,17 +12,17 @@ describe('diffTagIds', () => {
 
 describe('resolveTagNames', () => {
   const tags = [
-    { id: '1', name: 'Lip Lift' },
-    { id: '2', name: 'Prótese de mama' },
+    { id: '1', name: 'Plano Premium' },
+    { id: '2', name: 'Consultoria avançada' },
   ]
   it('casa sem diferenciar caixa nem acento', () => {
-    expect(resolveTagNames(['lip lift', 'PROTESE DE MAMA'], tags)).toEqual({ ids: ['1', '2'], unknown: [] })
+    expect(resolveTagNames(['plano premium', 'CONSULTORIA AVANCADA'], tags)).toEqual({ ids: ['1', '2'], unknown: [] })
   })
   it('devolve os nomes que não existem', () => {
-    expect(resolveTagNames(['Lip Lift', 'Xyz'], tags)).toEqual({ ids: ['1'], unknown: ['Xyz'] })
+    expect(resolveTagNames(['Plano Premium', 'Xyz'], tags)).toEqual({ ids: ['1'], unknown: ['Xyz'] })
   })
   it('ignora entrada que não é lista de texto', () => {
-    expect(resolveTagNames('Lip Lift', tags)).toEqual({ ids: [], unknown: [] })
+    expect(resolveTagNames('Plano Premium', tags)).toEqual({ ids: [], unknown: [] })
     expect(resolveTagNames([1, null, '  '], tags)).toEqual({ ids: [], unknown: [] })
   })
 })

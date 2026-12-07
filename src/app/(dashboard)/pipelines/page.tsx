@@ -154,8 +154,13 @@ export default function PipelinesPage() {
           // pattern as the Inbox's CONVERSATION_SELECT. Flattened onto
           // contact.tags below (Deal/Contact's own shape has no raw
           // contact_tags field).
+          // deal_tags(tags(*)) is embedded ONLY when the account has deal
+          // tags enabled: accounts without the flag never touch the table
+          // (and keep working before the migration that creates it).
           .select(
-            "*, contact:contacts(*, contact_tags(tags(*))), deal_tags(tags(*)), assignee:profiles!deals_assigned_to_fkey(*)",
+            dealTagsEnabled
+              ? "*, contact:contacts(*, contact_tags(tags(*))), deal_tags(tags(*)), assignee:profiles!deals_assigned_to_fkey(*)"
+              : "*, contact:contacts(*, contact_tags(tags(*))), assignee:profiles!deals_assigned_to_fkey(*)",
           )
           .eq("pipeline_id", pipelineId)
           .order("created_at", { ascending: false })
@@ -173,12 +178,14 @@ export default function PipelinesPage() {
       };
       return ((data ?? []) as RawDeal[]).map((raw) => {
         const { deal_tags, ...d } = raw;
-        const tags = (deal_tags ?? []).map((dt) => dt.tags).filter((t): t is Tag => t != null);
-        if (!d.contact) return { ...d, tags } as Deal;
+        const tagsPart = dealTagsEnabled
+          ? { tags: (deal_tags ?? []).map((dt) => dt.tags).filter((t): t is Tag => t != null) }
+          : {};
+        if (!d.contact) return { ...d, ...tagsPart } as Deal;
         const { contact_tags, ...contact } = d.contact;
         return {
           ...d,
-          tags,
+          ...tagsPart,
           contact: {
             ...contact,
             tags: (contact_tags ?? []).map((ct) => ct.tags).filter((t): t is Tag => t != null),
@@ -186,7 +193,7 @@ export default function PipelinesPage() {
         } as Deal;
       });
     },
-    [supabase],
+    [supabase, dealTagsEnabled],
   );
 
   const seedDefaultPipeline = useCallback(async (): Promise<Pipeline | null> => {
