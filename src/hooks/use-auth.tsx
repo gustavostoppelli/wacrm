@@ -44,6 +44,8 @@ interface AccountSummary {
   /** Default deal currency (ISO-4217). NOT NULL DEFAULT 'USD' in the
    *  DB (migration 021); narrowed to DEFAULT_CURRENCY when absent. */
   default_currency: string;
+  /** Per-account feature switches (migration 062); jsonb, may be null. */
+  feature_flags: Record<string, unknown> | null;
 }
 
 interface AuthContextValue {
@@ -89,6 +91,8 @@ interface AuthContextValue {
    *  while loading or when no account is resolved, so callers can use
    *  it unconditionally. */
   defaultCurrency: string;
+  /** True when the account has `feature_flags.deal_tags === true`. False while loading. */
+  dealTagsEnabled: boolean;
   /** True if `accountRole === 'owner'`. */
   isOwner: boolean;
   /** True if `accountRole === 'admin'` (does NOT include owner — use canManageMembers for "admin or above"). */
@@ -174,7 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .from("accounts")
             // default_currency added in migration 021; narrowed to the
             // USD fallback below for older schemas where it reads null.
-            .select("id, name, default_currency")
+            .select("id, name, default_currency, feature_flags")
             .eq("id", data.account_id)
             .maybeSingle();
           if (accountErr) {
@@ -189,6 +193,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               id: account.id,
               name: account.name,
               default_currency: account.default_currency ?? DEFAULT_CURRENCY,
+              feature_flags:
+                (account.feature_flags as Record<string, unknown> | null) ??
+                null,
             };
           }
         }
@@ -348,6 +355,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshProfile,
         account,
         defaultCurrency: account?.default_currency ?? DEFAULT_CURRENCY,
+        dealTagsEnabled: account?.feature_flags?.deal_tags === true,
         ...derived,
       }}
     >
@@ -378,6 +386,7 @@ export function useAuth(): AuthContextValue {
       refreshProfile: async () => {},
       account: null,
       defaultCurrency: DEFAULT_CURRENCY,
+      dealTagsEnabled: false,
       accountId: null,
       accountRole: null,
       isOwner: false,
