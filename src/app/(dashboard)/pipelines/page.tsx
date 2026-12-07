@@ -275,6 +275,7 @@ export default function PipelinesPage() {
 
   useEffect(() => {
     if (!dealTagsEnabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDealTagOptions([]);
       setTagFilter([]);
       return;
