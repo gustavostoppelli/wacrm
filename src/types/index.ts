@@ -432,7 +432,7 @@ export interface PipelineStage {
    *  uses it to tell a "first contact" message from a "follow-up"
    *  (any agent message on a deal in this stage or later). Null
    *  otherwise. At most one of each role per pipeline. */
-  stage_role?: 'meeting_scheduled' | 'price_sent' | null;
+  stage_role?: 'meeting_scheduled' | 'price_sent' | 'lost' | null;
   /** Days a deal can sit in this stage before the "stuck" indicator
    *  (deal card badge, stuck-deals report) flags it. Null disables
    *  the alert coloring for this stage — the day count still shows. */
@@ -459,6 +459,8 @@ export interface Deal {
   user_id: string;
   pipeline_id: string;
   stage_id: string;
+  /** Etapa de origem ao marcar como perdido (migration 090). */
+  lost_from_stage_id?: string | null;
   /**
    * Nullable after migration 004 — becomes NULL when the referenced
    * contact is deleted (ON DELETE SET NULL). History preserved.

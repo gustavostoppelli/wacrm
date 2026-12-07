@@ -13,6 +13,7 @@ import {
 } from "@/lib/contacts/dedupe";
 import { DEAL_SOURCES } from "@/lib/deals/source";
 import { LOST_REASONS } from "@/lib/deals/lost-reason";
+import { lostMovePatch, reopenMovePatch } from "@/lib/deals/lost-stage";
 import type {
   Contact,
   Conversation,
@@ -411,6 +412,12 @@ export function DealForm({
       // previous lost->reopened->lost cycle.
       payload.lost_reason = null;
       payload.lost_reason_detail = null;
+    }
+    // Perdido vai para a etapa "perdidos" do funil; reabrir volta à origem.
+    if (status === "lost") {
+      Object.assign(payload, lostMovePatch(stages, deal.stage_id) ?? {});
+    } else {
+      Object.assign(payload, reopenMovePatch(stages, deal.stage_id, deal.lost_from_stage_id));
     }
     const { error } = await supabase
       .from("deals")

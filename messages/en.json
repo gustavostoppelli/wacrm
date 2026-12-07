@@ -860,6 +860,7 @@
       "stageRoleNone": "No special role",
       "stageRoleMeetingScheduled": "Meeting scheduled",
       "stageRolePriceSent": "Price/proposal sent",
+      "stageRoleLost": "Lost deals",
       "changeColor": "Change color",
       "toastFailedSave": "Failed to save pipeline",
       "toastSaved": "Pipeline saved",

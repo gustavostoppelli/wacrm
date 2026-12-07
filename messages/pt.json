@@ -860,6 +860,7 @@
       "stageRoleNone": "Sem papel especial",
       "stageRoleMeetingScheduled": "Reunião marcada",
       "stageRolePriceSent": "Preço/proposta enviada",
+      "stageRoleLost": "Negócios perdidos",
       "changeColor": "Mudar cor",
       "toastFailedSave": "Falha ao salvar funil",
       "toastSaved": "Funil salvo",

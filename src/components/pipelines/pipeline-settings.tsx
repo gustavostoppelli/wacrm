@@ -486,7 +486,7 @@ function SortableStageRow({
   onNotifyPhoneChange: (v: string | null) => void;
   onNotifyEmailsChange: (v: string | null) => void;
   onDealSortOrderChange: (v: "newest_first" | "oldest_first") => void;
-  onStageRoleChange: (v: "meeting_scheduled" | "price_sent" | null) => void;
+  onStageRoleChange: (v: "meeting_scheduled" | "price_sent" | "lost" | null) => void;
   onRemove: () => void;
   colors: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -586,7 +586,7 @@ function SortableStageRow({
         <Select
           value={stage.stage_role ?? "none"}
           onValueChange={(v) =>
-            onStageRoleChange(v === "none" ? null : (v as "meeting_scheduled" | "price_sent"))
+            onStageRoleChange(v === "none" ? null : (v as "meeting_scheduled" | "price_sent" | "lost"))
           }
         >
           <SelectTrigger
@@ -598,13 +598,16 @@ function SortableStageRow({
                 ? t("stageRoleMeetingScheduled")
                 : stage.stage_role === "price_sent"
                   ? t("stageRolePriceSent")
-                  : t("stageRoleNone")}
+                  : stage.stage_role === "lost"
+                    ? t("stageRoleLost")
+                    : t("stageRoleNone")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{t("stageRoleNone")}</SelectItem>
             <SelectItem value="meeting_scheduled">{t("stageRoleMeetingScheduled")}</SelectItem>
             <SelectItem value="price_sent">{t("stageRolePriceSent")}</SelectItem>
+            <SelectItem value="lost">{t("stageRoleLost")}</SelectItem>
           </SelectContent>
         </Select>
       </div>

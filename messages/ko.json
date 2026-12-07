@@ -860,6 +860,7 @@
       "stageRoleNone": "특별 역할 없음",
       "stageRoleMeetingScheduled": "미팅 예약됨",
       "stageRolePriceSent": "가격/제안 전달됨",
+      "stageRoleLost": "실패한 거래",
       "changeColor": "색상 변경",
       "toastFailedSave": "파이프라인을 저장하지 못했습니다",
       "toastSaved": "파이프라인이 저장되었습니다",
