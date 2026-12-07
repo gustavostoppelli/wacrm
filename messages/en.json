@@ -803,6 +803,9 @@
       "source": "Source",
       "selectSource": "Not specified",
       "city": "City",
+      "tags": "Tags",
+      "tagsEmpty": "No tags yet. Ask an admin to create them in Settings.",
+      "toastTagsFailed": "Could not save tags",
       "cityPlaceholder": "e.g. Moinhos de Vento, Porto Alegre/RS",
       "leadScore": "Lead score (0-100)",
       "leadScorePlaceholder": "E.g. 85"

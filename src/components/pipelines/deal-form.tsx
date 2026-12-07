@@ -20,6 +20,7 @@ import type {
   DealStatus,
   PipelineStage,
   Profile,
+  Tag,
 } from "@/types";
 import {
   Sheet,
@@ -46,6 +47,8 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { DealTasks } from "./deal-tasks";
 import { DealConversationHistory } from "./deal-conversation-history";
+import { DealTagPicker } from "./deal-tag-picker";
+import { diffTagIds } from "@/lib/deals/tags";
 
 // Converts a stored UTC ISO timestamp into the local "YYYY-MM-DDTHH:mm"
 // string a `datetime-local` input expects — the reverse of `new
@@ -79,7 +82,7 @@ export function DealForm({
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
   const supabase = createClient();
-  const { accountId, defaultCurrency, canDeleteDeals } = useAuth();
+  const { accountId, defaultCurrency, canDeleteDeals, dealTagsEnabled } = useAuth();
 
   const [title, setTitle] = useState("");
   const [value, setValue] = useState("");
@@ -93,6 +96,9 @@ export function DealForm({
   const [source, setSource] = useState("");
   const [city, setCity] = useState("");
   const [leadScore, setLeadScore] = useState("");
+  const [accountTags, setAccountTags] = useState<Tag[]>([]);
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [initialTagIds, setInitialTagIds] = useState<string[]>([]);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -133,6 +139,17 @@ export function DealForm({
     setNewContactName("");
     setNewContactPhone("");
     setDupMatch(null);
+    if (dealTagsEnabled) {
+      supabase
+        .from("tags")
+        .select("*")
+        .in("applies_to", ["deal", "both"])
+        .order("name")
+        .then(({ data }) => setAccountTags((data ?? []) as Tag[]));
+    }
+    const currentTagIds = dealTagsEnabled ? (deal?.tags ?? []).map((tg) => tg.id) : [];
+    setTagIds(currentTagIds);
+    setInitialTagIds(currentTagIds);
     if (deal) {
       setTitle(deal.title);
       setValue(String(deal.value ?? ""));
@@ -164,7 +181,7 @@ export function DealForm({
       setCity("");
       setLeadScore("");
     }
-  }, [open, deal, defaultStageId, stages, defaultCurrency]);
+  }, [open, deal, defaultStageId, stages, defaultCurrency, dealTagsEnabled, supabase]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Load supporting data once the sheet is open
@@ -324,6 +341,21 @@ export function DealForm({
       lead_score: leadScore.trim() ? Math.max(0, Math.min(100, Math.round(Number(leadScore)))) : null,
     };
 
+    async function saveDealTags(dealId: string) {
+      if (!dealTagsEnabled) return;
+      const { add, remove } = diffTagIds(initialTagIds, tagIds);
+      if (add.length > 0) {
+        const { error } = await supabase
+          .from("deal_tags")
+          .upsert(add.map((tag_id) => ({ deal_id: dealId, tag_id })), { onConflict: "deal_id,tag_id" });
+        if (error) toast.error(t("toastTagsFailed"));
+      }
+      if (remove.length > 0) {
+        const { error } = await supabase.from("deal_tags").delete().eq("deal_id", dealId).in("tag_id", remove);
+        if (error) toast.error(t("toastTagsFailed"));
+      }
+    }
+
     if (deal) {
       const { error } = await supabase
         .from("deals")
@@ -334,6 +366,7 @@ export function DealForm({
         setSaving(false);
         return;
       }
+      await saveDealTags(deal.id);
     } else {
       const { data: newDeal, error } = await supabase
         .from("deals")
@@ -345,6 +378,7 @@ export function DealForm({
         setSaving(false);
         return;
       }
+      await saveDealTags(newDeal.id);
       // Best-effort: lets any account-configured `deal.created` webhook
       // (e.g. syncing this lead into an external spreadsheet) fire for
       // manually-created deals too. Never blocks the save on failure.
@@ -651,6 +685,19 @@ export function DealForm({
                 ))}
               </select>
             </div>
+
+            {dealTagsEnabled && (
+              <div className="grid gap-2">
+                <Label className="text-muted-foreground">{t("tags")}</Label>
+                <DealTagPicker
+                  tags={accountTags}
+                  selectedIds={tagIds}
+                  onChange={setTagIds}
+                  disabled={saving}
+                  emptyText={t("tagsEmpty")}
+                />
+              </div>
+            )}
 
             <div className="grid gap-2">
               <Label className="text-muted-foreground">{t("notes")}</Label>

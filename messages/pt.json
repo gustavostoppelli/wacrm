@@ -803,6 +803,9 @@
       "source": "Origem",
       "selectSource": "Não especificado",
       "city": "Cidade",
+      "tags": "Etiquetas",
+      "tagsEmpty": "Nenhuma etiqueta criada. Peça ao administrador para criar em Configurações.",
+      "toastTagsFailed": "Não foi possível salvar as etiquetas",
       "cityPlaceholder": "Ex: Moinhos de Vento, Porto Alegre/RS",
       "leadScore": "Pontuação do lead (0-100)",
       "leadScorePlaceholder": "Ex: 85"
