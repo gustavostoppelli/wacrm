@@ -189,6 +189,25 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
               <span className="truncate">{deal.city}</span>
             </p>
           )}
+          {deal.tags && deal.tags.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {deal.tags.slice(0, 3).map((tag) => (
+                <span
+                  key={tag.id}
+                  className="max-w-[110px] truncate rounded-full px-1.5 py-0.5 text-[9px] font-medium text-white"
+                  style={{ backgroundColor: tag.color }}
+                  title={tag.name}
+                >
+                  {tag.name}
+                </span>
+              ))}
+              {deal.tags.length > 3 && (
+                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                  +{deal.tags.length - 3}
+                </span>
+              )}
+            </div>
+          )}
         </div>
         {deal.contact_id && (
           // A <button> can't nest inside the card's own root <button> (invalid

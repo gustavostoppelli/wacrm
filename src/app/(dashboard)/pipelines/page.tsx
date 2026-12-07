@@ -147,7 +147,7 @@ export default function PipelinesPage() {
           // contact.tags below (Deal/Contact's own shape has no raw
           // contact_tags field).
           .select(
-            "*, contact:contacts(*, contact_tags(tags(*))), assignee:profiles!deals_assigned_to_fkey(*)",
+            "*, contact:contacts(*, contact_tags(tags(*))), deal_tags(tags(*)), assignee:profiles!deals_assigned_to_fkey(*)",
           )
           .eq("pipeline_id", pipelineId)
           .order("created_at", { ascending: false })
@@ -159,14 +159,18 @@ export default function PipelinesPage() {
         console.error("[pipelines] failed to load deals:", err);
         return [];
       });
-      type RawDeal = Omit<Deal, "contact"> & {
+      type RawDeal = Omit<Deal, "contact" | "tags"> & {
         contact?: (Deal["contact"] & { contact_tags?: { tags: Tag | null }[] }) | null;
+        deal_tags?: { tags: Tag | null }[];
       };
-      return ((data ?? []) as RawDeal[]).map((d) => {
-        if (!d.contact) return d as Deal;
+      return ((data ?? []) as RawDeal[]).map((raw) => {
+        const { deal_tags, ...d } = raw;
+        const tags = (deal_tags ?? []).map((dt) => dt.tags).filter((t): t is Tag => t != null);
+        if (!d.contact) return { ...d, tags } as Deal;
         const { contact_tags, ...contact } = d.contact;
         return {
           ...d,
+          tags,
           contact: {
             ...contact,
             tags: (contact_tags ?? []).map((ct) => ct.tags).filter((t): t is Tag => t != null),
