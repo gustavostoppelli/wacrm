@@ -444,6 +444,19 @@
       "empty": "Nenhum negócio perdido ainda.",
       "emptyHint": "Aparece assim que um negócio for marcado como perdido com um motivo selecionado."
     },
+    "tags": {
+      "title": "Negócios por etiqueta",
+      "description": "Quantos negócios e quanto foi ganho em cada etiqueta (ex.: procedimento). Um negócio com duas etiquetas conta nas duas.",
+      "tag": "Etiqueta",
+      "total": "Negócios",
+      "open": "Em aberto",
+      "won": "Ganhos",
+      "lost": "Perdidos",
+      "wonValue": "Valor ganho",
+      "none": "Sem etiqueta",
+      "empty": "Nenhum negócio com etiqueta ainda.",
+      "emptyHint": "Aplique etiquetas nos negócios para ver o relatório."
+    },
     "ranking": {
       "title": "Ranking por responsável",
       "description": "Negócios, valor fechado e taxa de conversão por pessoa da equipe.",

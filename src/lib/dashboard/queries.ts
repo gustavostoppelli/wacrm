@@ -28,6 +28,8 @@ import type {
   TodayActivityRankingRow,
 } from './types'
 import { daysInStage, isStaleInStage } from '../deals/stage-age'
+import { aggregateByTag, type TagReportRow } from '../deals/tags'
+import { fetchAllPages } from '../pagination/fetch-all-pages'
 
 // ------------------------------------------------------------
 // All client-side aggregation. RLS scopes every query to the
@@ -704,6 +706,42 @@ export async function loadLostReasonReport(db: DB): Promise<LostReasonReportRow[
   }
 
   return Array.from(buckets.values()).sort((a, b) => b.count - a.count)
+}
+
+// --- 9b. Deals by tag report -----------------------------------------------
+
+/** Deals grouped by tag (a deal with N tags counts under each; untagged
+ *  deals land in a "no tag" row). Paginated because PostgREST silently
+ *  caps a request at 1000 rows; `id` keeps the order stable across windows. */
+export async function loadTagReport(db: DB): Promise<TagReportRow[]> {
+  type Tag = { id: string; name: string }
+  type Raw = {
+    status: string | null
+    value: number | null
+    deal_tags: { tags: Tag | null }[] | null
+  }
+  let data: Raw[]
+  try {
+    data = await fetchAllPages(async (from, to) => {
+      const { data: page, error } = await db
+        .from('deals')
+        .select('status, value, deal_tags(tags(id, name))')
+        .order('id')
+        .range(from, to)
+      if (error) throw error
+      return (page ?? []) as unknown as Raw[]
+    })
+  } catch (error) {
+    console.error('[dashboard] loadTagReport failed:', error)
+    return []
+  }
+  return aggregateByTag(
+    data.map((d) => ({
+      status: d.status,
+      value: d.value,
+      tags: (d.deal_tags ?? []).map((x) => x.tags).filter((t): t is Tag => t != null),
+    })),
+  )
 }
 
 // --- 10. Sales rep ranking --------------------------------------------------

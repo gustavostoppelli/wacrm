@@ -11,6 +11,7 @@ import {
   loadPipelineFunnel,
   loadSalesRepRanking,
   loadStuckDeals,
+  loadTagReport,
 } from "@/lib/dashboard/queries"
 import type {
   CampaignReportRow,
@@ -19,6 +20,7 @@ import type {
   PipelineFunnelData,
   SalesRepRankingRow,
   StuckDealRow,
+  TagReportRow,
 } from "@/lib/dashboard/types"
 import {
   Table,
@@ -34,12 +36,13 @@ import { LeadsBySourceChart } from "@/components/dashboard/leads-by-source-chart
 import { LostReasonsTable } from "@/components/dashboard/lost-reasons-table"
 import { SalesRepRankingTable } from "@/components/dashboard/sales-rep-ranking-table"
 import { TodayActivityRankingTable } from "@/components/dashboard/today-activity-ranking-table"
+import { TagsReportTable } from "@/components/dashboard/tags-report-table"
 import { StuckDealsTable } from "@/components/dashboard/stuck-deals-table"
 import { BarChart3 } from "lucide-react"
 
 export default function ReportsPage() {
   const t = useTranslations("Reports.page")
-  const { defaultCurrency } = useAuth()
+  const { defaultCurrency, dealTagsEnabled } = useAuth()
   const [rows, setRows] = useState<CampaignReportRow[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [funnel, setFunnel] = useState<PipelineFunnelData | null>(null)
@@ -50,6 +53,8 @@ export default function ReportsPage() {
   const [lostReasonsLoading, setLostReasonsLoading] = useState(true)
   const [ranking, setRanking] = useState<SalesRepRankingRow[] | null>(null)
   const [rankingLoading, setRankingLoading] = useState(true)
+  const [tagRows, setTagRows] = useState<TagReportRow[] | null>(null)
+  const [tagLoading, setTagLoading] = useState(true)
   const [stuckDeals, setStuckDeals] = useState<StuckDealRow[] | null>(null)
   const [stuckDealsLoading, setStuckDealsLoading] = useState(true)
 
@@ -85,6 +90,15 @@ export default function ReportsPage() {
       .catch((err) => console.error("[reports] stuck deals load failed:", err))
       .finally(() => setStuckDealsLoading(false))
   }, [])
+
+  // Tag report only exists for accounts with the deal-tags flag on.
+  useEffect(() => {
+    if (!dealTagsEnabled) return
+    loadTagReport(createClient())
+      .then(setTagRows)
+      .catch((err) => console.error("[reports] tag report load failed:", err))
+      .finally(() => setTagLoading(false))
+  }, [dealTagsEnabled])
 
   return (
     <div className="space-y-5">
@@ -161,6 +175,10 @@ export default function ReportsPage() {
       <SalesRepRankingTable rows={ranking} loading={rankingLoading} currency={defaultCurrency} />
 
       <LostReasonsTable rows={lostReasons} loading={lostReasonsLoading} currency={defaultCurrency} />
+
+      {dealTagsEnabled && (
+        <TagsReportTable rows={tagRows} loading={tagLoading} currency={defaultCurrency} />
+      )}
 
       <StuckDealsTable rows={stuckDeals} loading={stuckDealsLoading} currency={defaultCurrency} />
     </div>

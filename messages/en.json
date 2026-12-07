@@ -444,6 +444,19 @@
       "empty": "No lost deals yet.",
       "emptyHint": "Shows up once a deal is marked lost with a reason selected."
     },
+    "tags": {
+      "title": "Deals by tag",
+      "description": "How many deals and how much was won for each tag (e.g. procedure). A deal with two tags counts under both.",
+      "tag": "Tag",
+      "total": "Deals",
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost",
+      "wonValue": "Won value",
+      "none": "No tag",
+      "empty": "No tagged deals yet.",
+      "emptyHint": "Apply tags to deals to see the report."
+    },
     "ranking": {
       "title": "Ranking by rep",
       "description": "Deals, closed value, and conversion rate per team member.",

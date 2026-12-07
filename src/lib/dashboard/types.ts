@@ -204,3 +204,5 @@ export interface StuckDealRow {
   value: number
   currency: string
 }
+
+export type { TagReportRow } from '../deals/tags'
