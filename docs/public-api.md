@@ -278,6 +278,17 @@ curl -X POST https://your-crm.example.com/api/v1/deals \
   same ones the agent schedules when it books a meeting itself. This is
   best-effort: a failure never blocks deal creation.
 
+- `tags` (array of strings, optional): tag **names** to apply to the deal,
+  e.g. `["Lip Lift"]`. Matching is case- and accent-insensitive and only
+  considers tags that already exist in the account with `applies_to`
+  `deal` or `both`. The API never creates tags; names that do not match
+  come back in `tags_unknown`. Applied on both the create and the
+  `reuse_open_deal` paths. Requires the `deal_tags` account feature flag
+  (`accounts.feature_flags.deal_tags` exactly `true`); with the flag off,
+  nothing is applied, `tags` is `[]` and every received name is returned
+  in `tags_unknown`. Best-effort: a failure applying tags never blocks
+  deal creation.
+
 Response (201):
 
 ```json
@@ -287,7 +298,8 @@ Response (201):
     "currency": "BRL", "source": "Tráfego Pago (Meta/Google Ads)",
     "notes": "…", "status": "active",
     "pipeline_id": "…", "stage_id": "…", "contact_id": "…",
-    "created_at": "…", "contact_created": true
+    "created_at": "…", "contact_created": true,
+    "tags": ["Lip Lift"], "tags_unknown": ["Inexistente"]
   }
 }
 ```

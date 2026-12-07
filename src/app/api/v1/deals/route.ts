@@ -20,6 +20,8 @@ import {
 import { scheduleRemindersForApiDeal } from '@/lib/deals/api-meeting-reminders';
 import { findReusableOpenDeal } from '@/lib/deals/reuse-open-deal';
 import { mergeLeadNotes } from '@/lib/ai/lead-notes';
+import { resolveTagNames } from '@/lib/deals/tags';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   serializeDeal,
   resolveSource,
@@ -28,6 +30,56 @@ import {
   resolveLeadScore,
   DealError,
 } from '@/lib/api/v1/deals';
+
+// Etiquetas por nome (só as que já existem na conta; nunca cria). Atrás do
+// flag `accounts.feature_flags.deal_tags`: desligado, não aplica nada e
+// devolve todos os nomes recebidos como desconhecidos. Best-effort: nunca
+// derruba a criação/atualização do negócio.
+async function applyTags(
+  supabase: SupabaseClient,
+  accountId: string,
+  dealId: string,
+  rawTags: unknown
+): Promise<{ applied: string[]; unknown: string[] }> {
+  if (!Array.isArray(rawTags) || rawTags.length === 0) {
+    return { applied: [], unknown: [] };
+  }
+  try {
+    const { data: account } = await supabase
+      .from('accounts')
+      .select('feature_flags')
+      .eq('id', accountId)
+      .maybeSingle();
+    const flags = account?.feature_flags as Record<string, unknown> | null;
+    if (flags?.deal_tags !== true) {
+      const all = rawTags
+        .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+        .map((t) => t.trim());
+      return { applied: [], unknown: all };
+    }
+    const { data: accountTags } = await supabase
+      .from('tags')
+      .select('id, name')
+      .eq('account_id', accountId)
+      .in('applies_to', ['deal', 'both']);
+    const list = (accountTags ?? []) as { id: string; name: string }[];
+    const { ids, unknown } = resolveTagNames(rawTags, list);
+    if (ids.length > 0) {
+      const { error } = await supabase
+        .from('deal_tags')
+        .upsert(
+          ids.map((tag_id) => ({ deal_id: dealId, tag_id })),
+          { onConflict: 'deal_id,tag_id' }
+        );
+      if (error) throw error;
+    }
+    const applied = list.filter((t) => ids.includes(t.id)).map((t) => t.name);
+    return { applied, unknown };
+  } catch (tagErr) {
+    console.error('[api/v1/deals] tags not applied:', tagErr);
+    return { applied: [], unknown: [] };
+  }
+}
 
 // ============================================================
 // GET /api/v1/deals?contact_id= — list a contact's deals (scope: deals:read)
@@ -214,7 +266,17 @@ export async function POST(request: Request) {
         } catch (reminderErr) {
           console.error('[api/v1/deals] meeting reminders not scheduled:', reminderErr);
         }
-        return ok({ ...serializeDeal(updated), contact_created: contactCreated, reused: true }, 200);
+        const reusedTags = await applyTags(ctx.supabase, ctx.accountId, reusable.id, body.tags);
+        return ok(
+          {
+            ...serializeDeal(updated),
+            contact_created: contactCreated,
+            reused: true,
+            tags: reusedTags.applied,
+            tags_unknown: reusedTags.unknown,
+          },
+          200
+        );
       }
     }
 
@@ -270,8 +332,15 @@ export async function POST(request: Request) {
       console.error('[api/v1/deals] meeting reminders not scheduled:', reminderErr);
     }
 
+    const dealTags = await applyTags(ctx.supabase, ctx.accountId, deal.id as string, body.tags);
+
     return ok(
-      { ...serializeDeal(deal), contact_created: contactCreated },
+      {
+        ...serializeDeal(deal),
+        contact_created: contactCreated,
+        tags: dealTags.applied,
+        tags_unknown: dealTags.unknown,
+      },
       201
     );
   } catch (err) {
