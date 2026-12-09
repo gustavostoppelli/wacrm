@@ -405,6 +405,17 @@ export async function processOutboundEchoMessage(
     console.error('[outbound-echo] error updating conversation:', convError)
   }
 
+  // Uma pessoa respondeu pelo celular: a IA sai da conversa (o eco das
+  // mensagens enviadas pela própria IA/CRM já foi descartado acima, pelo
+  // `existingMsg`, e o UAZAPI nem as reenvia). Best-effort.
+  const { error: pauseAiErr } = await db
+    .from('conversations')
+    .update({ ai_autoreply_disabled: true })
+    .eq('id', conversation.id)
+  if (pauseAiErr) {
+    console.error('[outbound-echo] could not pause AI auto-reply:', pauseAiErr.message)
+  }
+
   try {
     const { error: pauseErr } = await db
       .from('flow_runs')

@@ -1,3 +1,4 @@
+import { extractUazapiAdReferral } from '@/lib/uazapi/ad-referral'
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
@@ -208,5 +209,6 @@ async function processWebhookEvent(body: UazapiWebhookEvent, config: any) {
     interactiveReplyId: null,
     replyToExternalMessageId: message.quoted || null,
     reaction: null,
+    adReferral: extractUazapiAdReferral(message),
   })
 }
