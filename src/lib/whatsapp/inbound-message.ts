@@ -16,6 +16,7 @@
 // payload shape and calls `processInboundMessage` here.
 // ============================================================
 
+import { matchesAdMessageMarker, readAdMessageMarkers } from './ad-message-markers'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
@@ -294,6 +295,7 @@ export async function processInboundMessage(
     contactRecord.name || msg.senderPhone,
     msg.senderPhone,
     msg.adReferral ?? null,
+    msg.contentText,
   )
 
   if (!flowConsumed && !msg.interactiveReplyId && inboundText.trim()) {
@@ -465,6 +467,7 @@ async function ensureDealForContact(
      *  otherwise failed; every other field above still applies. */
     resolvedName: string | null
   } | null,
+  firstMessageText?: string | null,
 ): Promise<void> {
   const db = supabaseAdmin()
 
@@ -487,10 +490,17 @@ async function ensureDealForContact(
   // automatic behaviour by flipping this column to true.
   const { data: accountFlags } = await db
     .from('accounts')
-    .select('auto_create_deal_on_first_message')
+    .select('auto_create_deal_on_first_message, feature_flags')
     .eq('id', accountId)
     .maybeSingle()
   if (accountFlags?.auto_create_deal_on_first_message === false) return
+
+  // Canal sem referência de anúncio (UAZAPI): se a 1ª mensagem contém uma
+  // frase de anúncio cadastrada na conta (feature_flags.ad_message_markers),
+  // o lead é tratado como vindo de anúncio. Sem frase cadastrada, nada muda.
+  if (!adReferral && matchesAdMessageMarker(firstMessageText, readAdMessageMarkers(accountFlags?.feature_flags))) {
+    adReferral = { adId: null, ctwaClid: null, headline: null, sourceUrl: null, resolvedName: null }
+  }
 
   // A `referral` object means this contact's first message came from
   // tapping a Click-to-WhatsApp ad (or an ad's "Send message" CTA) —
