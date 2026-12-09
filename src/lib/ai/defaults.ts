@@ -53,6 +53,17 @@ export const MEETING_SENTINEL_RE =
 export const NOTES_SENTINEL_RE = /\[\[NOTES:\s*([^\]]*)\]\]/i
 
 /**
+ * Sentinel the model may emit (in auto-reply mode) to tag the lead's deal
+ * with one or more of the account's existing deal tags, e.g. the procedure
+ * of interest: `[[TAG: Lifting Facial (Deep Plane)]]`. Several tags are
+ * separated by `|` (tag names can contain commas). Only used when the
+ * account's own instructions ask for it; names that don't match an existing
+ * deal tag are ignored (the model can never create tags). Parsed and
+ * stripped by `parseGeneration`.
+ */
+export const TAG_SENTINEL_RE = /\[\[TAG:\s*([^\]]*)\]\]/gi
+
+/**
  * Sentinel the model may emit (in auto-reply mode) when the customer
  * gave a specific future time to resume the conversation — e.g. a
  * gatekeeper saying "liga o Dr. às 15h", or a busy lead saying "me
@@ -157,6 +168,9 @@ export function buildSystemPrompt(args: {
     )
     parts.push(
       `When the customer clearly declines or the conversation is over for good (for example "já temos uma equipe", "não tenho interesse", or they only ask you to send something by e-mail), send a short, polite closing message and end it with the tag ${CLOSE_SENTINEL}. This stops the automatic follow-up nudge, so the customer is not contacted again. Never use it while the customer is still engaged. This tag is stripped before the customer sees it.`,
+    )
+    parts.push(
+      `Only when the business instructions below ask you to tag the lead (for example by procedure of interest), end your reply with [[TAG: <exact tag name>]] using a name exactly as written in those instructions; for several tags separate them with | inside one tag. Never invent a tag name. This tag is stripped before the customer sees it.`,
     )
     parts.push(
       `Whenever you hand off to a human (${HANDOFF_SENTINEL}), confirm a meeting ([[MEETING: ...]]), or schedule a reactivation ([[REACTIVATE: ...]]), also end your reply with a tag summarizing everything you've learned about this lead in this conversation so far, one field per line: [[NOTES: Field 1: value 1\nField 2: value 2\n...]]. Only include fields actually discussed — never invent one. This lets a human read a clean summary instead of the raw chat log. This tag is stripped before the customer sees it.`,

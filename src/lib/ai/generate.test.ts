@@ -352,3 +352,18 @@ describe('generateReply — Anthropic', () => {
     expect(body.messages).toHaveLength(1)
   })
 })
+
+describe('parseGeneration [[TAG]]', () => {
+  it('extracts one tag and strips it from the text', () => {
+    const r = parseGeneration('Lifting facial, isso! [[TAG: Lifting Facial (Deep Plane)]]')
+    expect(r.tags).toEqual(['Lifting Facial (Deep Plane)'])
+    expect(r.text).toBe('Lifting facial, isso!')
+  })
+  it('splits several tags on | and keeps commas inside a name', () => {
+    const r = parseGeneration('Ok [[TAG: Lipoaspiração (Abdomen, Coxas) | Brow Lift]]')
+    expect(r.tags).toEqual(['Lipoaspiração (Abdomen, Coxas)', 'Brow Lift'])
+  })
+  it('omits tags when none were given', () => {
+    expect('tags' in parseGeneration('Oi!')).toBe(false)
+  })
+})

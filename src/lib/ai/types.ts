@@ -124,6 +124,9 @@ export interface GenerateResult {
    *  tag. Suppresses the automatic follow-up nudge. Only present when
    *  true. */
   closed?: boolean
+  /** Deal tag names requested via inline [[TAG: ...]] tags this turn.
+   *  Only present when at least one was given. */
+  tags?: string[]
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
 }

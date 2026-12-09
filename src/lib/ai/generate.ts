@@ -10,6 +10,7 @@ import {
   HANDOFF_SENTINEL,
   MEETING_SENTINEL_RE,
   NOTES_SENTINEL_RE,
+  TAG_SENTINEL_RE,
   REACTIVATE_SENTINEL_RE,
   aiRequestTimeoutMs,
 } from './defaults'
@@ -123,6 +124,15 @@ export function parseGeneration(
   const notes = notesMatch ? notesMatch[1].trim() || null : null
   if (notesMatch) text = text.replace(NOTES_SENTINEL_RE, '')
 
+  const tags: string[] = []
+  for (const m of text.matchAll(TAG_SENTINEL_RE)) {
+    for (const name of (m[1] ?? '').split('|')) {
+      const n = name.trim()
+      if (n && !tags.includes(n)) tags.push(n)
+    }
+  }
+  if (tags.length > 0) text = text.replace(TAG_SENTINEL_RE, '')
+
   return {
     text: text.trim(),
     handoff,
@@ -134,5 +144,6 @@ export function parseGeneration(
     reactivateReason,
     usage,
     ...(closed && { closed: true }),
+    ...(tags.length > 0 && { tags }),
   }
 }

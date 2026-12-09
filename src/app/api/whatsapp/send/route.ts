@@ -168,6 +168,19 @@ export async function POST(request: Request) {
         replyToMessageId: reply_to_message_id,
       })
 
+      // Uma pessoa respondeu pelo painel: a IA sai da conversa. Sem isso,
+      // se o negócio não estiver atribuído a alguém, a IA voltava a
+      // responder o lead depois da secretária. Best-effort: nunca
+      // derruba o envio. (Só aqui, no envio humano do painel; envios
+      // pela API pública, como o 1º contato frio, não passam por esta rota.)
+      const { error: pauseAiErr } = await supabase
+        .from('conversations')
+        .update({ ai_autoreply_disabled: true })
+        .eq('id', conversationId)
+      if (pauseAiErr) {
+        console.error('[whatsapp/send] could not pause AI auto-reply:', pauseAiErr.message)
+      }
+
       return NextResponse.json({
         success: true,
         message_id: result.messageId,

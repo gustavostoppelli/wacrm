@@ -16,6 +16,7 @@ import { isWithinBusinessHours, nextBusinessHourStart } from './business-hours'
 import { getSdrIaConfig } from '@/lib/sdr-ia/config'
 import { buildSdrLeadContextBlock, moveSdrDealStage } from '@/lib/sdr-ia/cadence'
 import { findOpenDealForContact } from '@/lib/deals/find-or-create-open-deal'
+import { resolveTagNames } from '@/lib/deals/tags'
 import { ensureMeetingScheduled } from './meeting-scheduling'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AiConfig } from './types'
@@ -193,7 +194,7 @@ ${extraLeadContext}`
       timezone: config.businessHoursTimezone,
     })
 
-    const { text, handoff, meetingNote, meetingAt, meetingEmail, notes, reactivateAt, reactivateReason, closed, usage } =
+    const { text, handoff, meetingNote, meetingAt, meetingEmail, notes, tags, reactivateAt, reactivateReason, closed, usage } =
       await generateReply({ config, systemPrompt, messages })
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
@@ -370,6 +371,14 @@ ${extraLeadContext}`
     if (notes) {
       await recordQualificationNotes(db, { accountId, contactId, notes, configOwnerUserId })
     }
+
+    // The model tagged the lead (e.g. the procedure of interest) via
+    // [[TAG: ...]]: apply it to the deal as a deal tag. Best-effort.
+    if (tags && tags.length > 0) {
+      await applyDealTagsFromAi(db, { accountId, contactId, tagNames: tags, configOwnerUserId }).catch(
+        (e) => console.error('[ai auto-reply] deal tags not applied:', e),
+      )
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
@@ -540,6 +549,41 @@ async function recordQualificationNotes(
     .from('deals')
     .update({ notes: mergeLeadNotes((current?.notes as string | null) ?? null, notes) })
     .eq('id', deal.id)
+}
+
+/**
+ * Applies the tag names the model asked for to the contact's open deal.
+ * Only existing deal tags are used (never created) and only when the
+ * account has the `deal_tags` feature flag on, same rule as the public
+ * deals API. Unknown names are ignored.
+ */
+async function applyDealTagsFromAi(
+  db: SupabaseClient,
+  args: { accountId: string; contactId: string; tagNames: string[]; configOwnerUserId: string },
+): Promise<void> {
+  const { accountId, contactId, tagNames, configOwnerUserId } = args
+  const { data: account } = await db
+    .from('accounts')
+    .select('feature_flags')
+    .eq('id', accountId)
+    .maybeSingle()
+  const flags = account?.feature_flags as Record<string, unknown> | null
+  if (flags?.deal_tags !== true) return
+
+  const deal = await findOpenDealForContact(db, accountId, contactId, null, configOwnerUserId)
+  if (!deal) return
+
+  const { data: accountTags } = await db
+    .from('tags')
+    .select('id, name')
+    .eq('account_id', accountId)
+    .in('applies_to', ['deal', 'both'])
+  const { ids } = resolveTagNames(tagNames, (accountTags ?? []) as { id: string; name: string }[])
+  if (ids.length === 0) return
+
+  await db
+    .from('deal_tags')
+    .upsert(ids.map((tag_id) => ({ deal_id: deal.id, tag_id })), { onConflict: 'deal_id,tag_id' })
 }
 
 /**
