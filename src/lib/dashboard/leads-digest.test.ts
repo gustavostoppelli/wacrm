@@ -7,7 +7,8 @@ const base = {
   leadsMonth: 41,
   meetingsToday: 1,
   meetingsMonth: 4,
-  secondPending: [{ name: 'Ana', waitingMs: 30 * 3600000 }],
+  secondContactDays: 3,
+  secondPending: [{ name: 'Ana', waitingMs: 80 * 3600000 }],
   secondDoneToday: 2,
   waiting: [
     { name: 'Maria Luiza', waitingMs: 3 * 3600000 },
@@ -26,8 +27,8 @@ describe('formatLeadsDigest', () => {
     expect(t).toContain('*Consultas agendadas hoje:* 1')
     expect(t.indexOf('Carlos Pedro')).toBeLessThan(t.indexOf('Maria Luiza'))
     expect(t).toContain('Carlos Pedro (há 5h)')
-    expect(t).toContain('*2º contato ainda não feito hoje:* 1')
-    expect(t).toContain('Ana (no 1º contato há 1 dia)')
+    expect(t).toContain('prazo: 3 dias após a entrada):* 1')
+    expect(t).toContain('Ana (entrou há 3 dias)')
     expect(t).toContain('2º contato feito hoje: 2')
     expect(t).toContain('Leads de tráfego pago: 41')
     expect(t).toContain('Consultas agendadas: 4')
@@ -39,7 +40,7 @@ describe('formatLeadsDigest', () => {
   })
   it('sem pendência de 2º contato, avisa que está tudo feito', () => {
     const t = formatLeadsDigest({ title: 'T', ymd: '2026-12-10', data: { ...base, secondPending: [] } })
-    expect(t).toContain('Nenhum lead ficou sem o 2º contato hoje')
+    expect(t).toContain('Nenhum lead com o 2º contato atrasado')
   })
   it('limita a lista e conta o resto', () => {
     const waiting = Array.from({ length: 12 }, (_, i) => ({ name: `L${i}`, waitingMs: i * 3600000 }))

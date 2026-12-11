@@ -880,7 +880,16 @@ async function drainDailyDigest(admin: ReturnType<typeof supabaseAdmin>): Promis
                 ? flags.daily_digest_title.trim()
                 : 'Resumo do dia',
             ymd: today,
-            data: await loadLeadsDigest(admin, accountId, today),
+            data: await loadLeadsDigest(
+              admin,
+              accountId,
+              today,
+              new Date(),
+              undefined,
+              typeof flags.second_contact_after_days === 'number' && flags.second_contact_after_days > 0
+                ? flags.second_contact_after_days
+                : 3,
+            ),
           })
         : [
         `📊 *Resumo do dia — ${dd}/${mm}/${yyyy}*`,

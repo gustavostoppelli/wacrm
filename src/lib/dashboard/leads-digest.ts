@@ -20,7 +20,9 @@ export interface LeadsDigestData {
   meetingsToday: number
   meetingsMonth: number
   waiting: WaitingLead[]
-  /** Em "Primeiro Contato" desde antes de hoje e sem mensagem de uma pessoa hoje. */
+  /** Prazo (dias após a entrada do lead) para o 2º contato. */
+  secondContactDays: number
+  /** Em "Primeiro Contato", entraram há pelo menos `secondContactDays` dias e sem mensagem de uma pessoa hoje. */
   secondPending: WaitingLead[]
   /** Negócios que entraram em "Segundo Contato" hoje. */
   secondDoneToday: number
@@ -74,12 +76,12 @@ export function formatLeadsDigest(args: {
     if (sorted.length > max) lines.push(`… e mais ${sorted.length - max}`)
     lines.push('', '⚠️ Esses leads estão esperando. Vale falar com eles ainda hoje.')
   }
-  lines.push('', `*2º contato ainda não feito hoje:* ${data.secondPending.length}`)
+  lines.push('', `*2º contato vencido e ainda não feito (prazo: ${data.secondContactDays} dias após a entrada):* ${data.secondPending.length}`)
   if (data.secondPending.length === 0) {
-    lines.push('Nenhum lead ficou sem o 2º contato hoje. 👏')
+    lines.push('Nenhum lead com o 2º contato atrasado. 👏')
   } else {
     const sortedSecond = [...data.secondPending].sort((a, b) => b.waitingMs - a.waitingMs)
-    for (const w of sortedSecond.slice(0, max)) lines.push(`• ${w.name} (no 1º contato ${formatWaiting(w.waitingMs)})`)
+    for (const w of sortedSecond.slice(0, max)) lines.push(`• ${w.name} (entrou ${formatWaiting(w.waitingMs)})`)
     if (sortedSecond.length > max) lines.push(`… e mais ${sortedSecond.length - max}`)
   }
   lines.push(`2º contato feito hoje: ${data.secondDoneToday}`)
@@ -114,6 +116,7 @@ export async function loadLeadsDigest(
   ymd: string,
   now: Date = new Date(),
   stageNames: { first: RegExp; second: RegExp } = { first: /^primeiro contato/i, second: /^segundo contato/i },
+  secondContactDays = 3,
 ): Promise<LeadsDigestData> {
   const dayStart = startOfBrazilDay(ymd)
   const monthStart = startOfBrazilMonth(ymd)
@@ -190,13 +193,13 @@ export async function loadLeadsDigest(
     if (firstIds.length > 0) {
       const { data: inFirst } = await db
         .from('deals')
-        .select('id, title, contact_id, stage_entered_at, contact:contacts(name)')
+        .select('id, title, contact_id, created_at, contact:contacts(name)')
         .eq('account_id', accountId)
         .eq('source', TRAFFIC_SOURCE)
         .eq('status', 'open')
         .in('stage_id', firstIds)
-        .lt('stage_entered_at', dayStart)
-      const firstDeals = (inFirst ?? []) as unknown as (DealRow & { stage_entered_at: string })[]
+        .lte('created_at', new Date(now.getTime() - secondContactDays * DAY_MS).toISOString())
+      const firstDeals = (inFirst ?? []) as unknown as DealRow[]
       // Quem já recebeu mensagem de uma pessoa HOJE (consulta própria, porque
       // esses negócios podem ser mais antigos que a janela acima).
       const firstContactIds = [...new Set(firstDeals.map((d) => d.contact_id).filter((x): x is string => !!x))]
@@ -226,7 +229,7 @@ export async function loadLeadsDigest(
           const contact = Array.isArray(d.contact) ? d.contact[0] : d.contact
           return {
             name: contact?.name?.trim() || d.title?.trim() || 'Lead sem nome',
-            waitingMs: now.getTime() - new Date(d.stage_entered_at).getTime(),
+            waitingMs: now.getTime() - new Date(d.created_at).getTime(),
           }
         })
     }
@@ -268,6 +271,7 @@ export async function loadLeadsDigest(
     meetingsToday,
     meetingsMonth,
     waiting,
+    secondContactDays,
     secondPending,
     secondDoneToday,
   }
