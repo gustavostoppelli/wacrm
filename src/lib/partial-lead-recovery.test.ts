@@ -59,10 +59,10 @@ describe('dueRecoveryStep', () => {
 })
 
 describe('isWithinSendWindow (America/Sao_Paulo)', () => {
-  it('12h SP está dentro, 22h SP fora, 8h SP fora', () => {
+  it('sem restrição de horário: 12h, 22h e 3h SP estão dentro', () => {
     expect(isWithinSendWindow(new Date('2026-12-14T15:00:00Z'))).toBe(true)
-    expect(isWithinSendWindow(new Date('2026-12-15T01:00:00Z'))).toBe(false)
-    expect(isWithinSendWindow(new Date('2026-12-14T11:00:00Z'))).toBe(false)
+    expect(isWithinSendWindow(new Date('2026-12-15T01:00:00Z'))).toBe(true)
+    expect(isWithinSendWindow(new Date('2026-12-14T06:00:00Z'))).toBe(true)
   })
 })
 

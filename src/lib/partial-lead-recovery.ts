@@ -37,9 +37,9 @@ export const RECOVERY = {
   exhaustAfterDays: 2,
   /** Só começa por leads criados nos últimos N dias (não dispara em lead antigo no deploy). */
   maxLeadAgeDays: 3,
-  /** Janela de envio (America/Sao_Paulo). */
-  hoursStart: 9,
-  hoursEnd: 18,
+  /** Janela de envio (America/Sao_Paulo): 24h, quem atende é a IA. */
+  hoursStart: 0,
+  hoursEnd: 24,
 } as const
 
 export const RECOVERY_TAGS = {
