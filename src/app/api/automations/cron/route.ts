@@ -27,6 +27,7 @@ import { decrypt } from '@/lib/whatsapp/encryption'
 import { formatMeetingWhen } from '@/lib/ai/meeting-time'
 import { buildStageEntryAlert } from '@/lib/deals/stage-alert-text'
 import { parseEmailList, sendEmail } from '@/lib/email/resend'
+import { runPartialLeadRecovery } from '@/lib/partial-lead-recovery'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -112,6 +113,7 @@ export async function GET(request: Request) {
   const stageEntryNotificationsProcessed = await drainStageEntryNotifications(admin)
   const dailyDigestsSent = await drainDailyDigest(admin)
   const sdrIaProcessed = await drainSdrIa(admin)
+  const partialRecoverySent = await drainPartialLeadRecovery(admin)
   const instagramDisconnected = await checkInstagramConnections(admin)
   const meetingReconciliation = await reconcileMeetingIntentsOnce(admin)
 
@@ -127,6 +129,7 @@ export async function GET(request: Request) {
     stage_entry_notifications_processed: stageEntryNotificationsProcessed,
     daily_digests_sent: dailyDigestsSent,
     sdr_ia_processed: sdrIaProcessed,
+    partial_lead_recovery_sent: partialRecoverySent,
     instagram_connections_disconnected: instagramDisconnected,
     meeting_reconciliation: meetingReconciliation,
   })
@@ -749,6 +752,32 @@ async function drainStageEntryNotifications(
     }
   }
   return processed
+}
+
+/**
+ * Recuperação de lead parcial (formulário do site que parou antes de
+ * escolher horário). Opt-in por conta: accounts.feature_flags
+ * .partial_lead_recovery = true. Ver lib/partial-lead-recovery.ts.
+ */
+async function drainPartialLeadRecovery(admin: ReturnType<typeof supabaseAdmin>): Promise<number> {
+  const { data: accounts } = await admin
+    .from('accounts')
+    .select('id, owner_user_id')
+    .eq('feature_flags->>partial_lead_recovery', 'true')
+  let sent = 0
+  for (const account of accounts ?? []) {
+    try {
+      const didSend = await runPartialLeadRecovery(admin, {
+        accountId: account.id as string,
+        ownerUserId: account.owner_user_id as string,
+        now: new Date(),
+      })
+      if (didSend) sent++
+    } catch (err) {
+      console.error('[partial-lead-recovery] pass failed:', account.id, err)
+    }
+  }
+  return sent
 }
 
 /** `YYYY-MM-DD` and current hour (0-23), both in America/Sao_Paulo —
