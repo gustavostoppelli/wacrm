@@ -61,3 +61,23 @@ describe('datas e tempo de espera', () => {
     expect(formatWaiting(72 * 3600000)).toBe('há 3 dias')
   })
 })
+
+import { formatSecondContactAlert } from './leads-digest'
+
+describe('formatSecondContactAlert', () => {
+  it('lista os leads com 2º contato vencido, mais antigos primeiro', () => {
+    const t = formatSecondContactAlert({
+      title: 'Clínica X',
+      ymd: '2026-12-11',
+      days: 3,
+      leads: [
+        { name: 'Ana', waitingMs: 80 * 3600000 },
+        { name: 'Bia', waitingMs: 120 * 3600000 },
+      ],
+    })
+    expect(t).toContain('*2º contato de hoje — Clínica X*')
+    expect(t).toContain('completaram o prazo de 3 dias')
+    expect(t.indexOf('Bia')).toBeLessThan(t.indexOf('Ana'))
+    expect(t).toContain('Bia (entrou há 5 dias)')
+  })
+})

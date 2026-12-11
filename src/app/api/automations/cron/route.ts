@@ -26,7 +26,12 @@ import { verifyInstagramToken } from '@/lib/instagram/graph-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { formatMeetingWhen } from '@/lib/ai/meeting-time'
 import { buildStageEntryAlert } from '@/lib/deals/stage-alert-text'
-import { formatLeadsDigest, loadLeadsDigest } from '@/lib/dashboard/leads-digest'
+import {
+  formatLeadsDigest,
+  formatSecondContactAlert,
+  loadLeadsDigest,
+  loadSecondContactDue,
+} from '@/lib/dashboard/leads-digest'
 import { parseEmailList, sendEmail } from '@/lib/email/resend'
 import { runPartialLeadRecovery } from '@/lib/partial-lead-recovery'
 
@@ -113,6 +118,7 @@ export async function GET(request: Request) {
   const closeDateAlertsProcessed = await drainDueCloseDateAlerts(admin)
   const stageEntryNotificationsProcessed = await drainStageEntryNotifications(admin)
   const dailyDigestsSent = await drainDailyDigest(admin)
+  const secondContactAlertsSent = await drainSecondContactAlert(admin)
   const sdrIaProcessed = await drainSdrIa(admin)
   const partialRecoverySent = await drainPartialLeadRecovery(admin)
   const instagramDisconnected = await checkInstagramConnections(admin)
@@ -129,6 +135,7 @@ export async function GET(request: Request) {
     close_date_alerts_processed: closeDateAlertsProcessed,
     stage_entry_notifications_processed: stageEntryNotificationsProcessed,
     daily_digests_sent: dailyDigestsSent,
+    second_contact_alerts_sent: secondContactAlertsSent,
     sdr_ia_processed: sdrIaProcessed,
     partial_lead_recovery_sent: partialRecoverySent,
     instagram_connections_disconnected: instagramDisconnected,
@@ -952,6 +959,100 @@ async function drainDailyDigest(admin: ReturnType<typeof supabaseAdmin>): Promis
     }
   }
   return sent
+}
+
+/**
+ * Aviso da manhã (a partir das 9h, America/Sao_Paulo): leads de tráfego pago
+ * em "Primeiro Contato" que completaram o prazo do 2º contato (padrão 3 dias
+ * desde a entrada). Só contas com feature_flags.second_contact_alert = true,
+ * enviado para os mesmos telefones/grupo do resumo diário, uma vez por dia
+ * (coluna second_contact_alert_last_sent_date, migration 092). Não envia nada
+ * quando não há ninguém vencido. Nunca derruba o cron.
+ */
+async function drainSecondContactAlert(admin: ReturnType<typeof supabaseAdmin>): Promise<number> {
+  const { today, hour } = brazilTodayAndHour()
+  if (hour < 9 || hour >= 18) return 0
+  try {
+    const { data: accounts, error } = await admin
+      .from('accounts')
+      .select('id, owner_user_id, daily_digest_phones, daily_digest_group_jid, second_contact_alert_last_sent_date, feature_flags')
+    if (error || !accounts) return 0
+
+    let sent = 0
+    for (const account of accounts) {
+      const flags = (account.feature_flags ?? {}) as Record<string, unknown>
+      if (flags.second_contact_alert !== true) continue
+      if ((account.second_contact_alert_last_sent_date as string | null) === today) continue
+
+      const phones = ((account.daily_digest_phones as string) ?? '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      const groupJid = account.daily_digest_group_jid as string | null
+      if (phones.length === 0 && !groupJid) continue
+
+      const accountId = account.id as string
+      const days =
+        typeof flags.second_contact_after_days === 'number' && flags.second_contact_after_days > 0
+          ? flags.second_contact_after_days
+          : 3
+      const leads = await loadSecondContactDue(admin, accountId, today, new Date(), days)
+
+      // Marca o dia como tratado mesmo sem ninguém vencido, para não refazer a consulta a cada 5 min.
+      const { data: claim } = await admin
+        .from('accounts')
+        .update({ second_contact_alert_last_sent_date: today })
+        .eq('id', accountId)
+        .or(`second_contact_alert_last_sent_date.is.null,second_contact_alert_last_sent_date.neq.${today}`)
+        .select('id')
+        .maybeSingle()
+      if (!claim || leads.length === 0) continue
+
+      const title =
+        typeof flags.daily_digest_title === 'string' && flags.daily_digest_title.trim()
+          ? flags.daily_digest_title.trim().replace(/^Resumo do dia\s*[—-]\s*/i, '')
+          : 'Resumo'
+      const text = formatSecondContactAlert({ title, ymd: today, days, leads })
+      const ownerUserId = account.owner_user_id as string
+
+      for (const phone of phones) {
+        try {
+          const recipient = await findOrCreateInternalRecipient(admin, accountId, ownerUserId, phone)
+          if (!recipient) continue
+          await engineSendText({
+            accountId,
+            userId: ownerUserId,
+            conversationId: recipient.conversationId,
+            contactId: recipient.contactId,
+            text,
+            aiGenerated: false,
+          })
+        } catch (err) {
+          console.error('[second contact alert] send failed:', phone, err)
+        }
+      }
+      if (groupJid) {
+        try {
+          const channel = await resolveDefaultChannelForAccount(admin, accountId)
+          if (channel?.provider === 'uazapi' && channel.uazapiBaseUrl && channel.uazapiInstanceToken) {
+            await sendUazapiText({
+              baseUrl: channel.uazapiBaseUrl,
+              instanceToken: channel.uazapiInstanceToken,
+              to: groupJid,
+              text,
+            })
+          }
+        } catch (err) {
+          console.error('[second contact alert] group send failed:', groupJid, err)
+        }
+      }
+      sent++
+    }
+    return sent
+  } catch (err) {
+    console.error('[second contact alert] failed:', err)
+    return 0
+  }
 }
 
 /**

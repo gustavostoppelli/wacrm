@@ -276,3 +276,90 @@ export async function loadLeadsDigest(
     secondDoneToday,
   }
 }
+
+/**
+ * Leads de tráfego pago que estão em "Primeiro Contato" e já completaram o
+ * prazo do 2º contato (`days` dias desde a entrada) sem mensagem de uma pessoa
+ * hoje. Usado pelo aviso da manhã.
+ */
+export async function loadSecondContactDue(
+  db: SupabaseClient,
+  accountId: string,
+  ymd: string,
+  now: Date = new Date(),
+  days = 3,
+  firstStage: RegExp = /^primeiro contato/i,
+): Promise<WaitingLead[]> {
+  const dayStart = startOfBrazilDay(ymd)
+  const { data: pipelines } = await db.from('pipelines').select('id').eq('account_id', accountId)
+  const pipelineIds = ((pipelines ?? []) as { id: string }[]).map((p) => p.id)
+  if (pipelineIds.length === 0) return []
+  const { data: stages } = await db.from('pipeline_stages').select('id, name').in('pipeline_id', pipelineIds)
+  const firstIds = ((stages ?? []) as { id: string; name: string }[])
+    .filter((st) => firstStage.test(st.name.trim()))
+    .map((st) => st.id)
+  if (firstIds.length === 0) return []
+
+  const { data } = await db
+    .from('deals')
+    .select('id, title, contact_id, created_at, contact:contacts(name)')
+    .eq('account_id', accountId)
+    .eq('source', TRAFFIC_SOURCE)
+    .eq('status', 'open')
+    .in('stage_id', firstIds)
+    .lte('created_at', new Date(now.getTime() - days * DAY_MS).toISOString())
+  const deals = (data ?? []) as unknown as DealRow[]
+
+  const contactIds = [...new Set(deals.map((d) => d.contact_id).filter((x): x is string => !!x))]
+  const convToContact = new Map<string, string>()
+  for (const part of chunk(contactIds, 100)) {
+    const { data: cv } = await db.from('conversations').select('id, contact_id').eq('account_id', accountId).in('contact_id', part)
+    for (const c of (cv ?? []) as { id: string; contact_id: string }[]) convToContact.set(c.id, c.contact_id)
+  }
+  const contactedToday = new Set<string>()
+  for (const part of chunk([...convToContact.keys()], 100)) {
+    const { data: ms } = await db
+      .from('messages')
+      .select('conversation_id')
+      .eq('sender_type', 'agent')
+      .eq('ai_generated', false)
+      .gte('created_at', dayStart)
+      .in('conversation_id', part)
+      .limit(1000)
+    for (const m of (ms ?? []) as { conversation_id: string }[]) {
+      const cid = convToContact.get(m.conversation_id)
+      if (cid) contactedToday.add(cid)
+    }
+  }
+  return deals
+    .filter((d) => !d.contact_id || !contactedToday.has(d.contact_id))
+    .map((d) => {
+      const contact = Array.isArray(d.contact) ? d.contact[0] : d.contact
+      return {
+        name: contact?.name?.trim() || d.title?.trim() || 'Lead sem nome',
+        waitingMs: now.getTime() - new Date(d.created_at).getTime(),
+      }
+    })
+}
+
+export function formatSecondContactAlert(args: {
+  title: string
+  ymd: string
+  days: number
+  leads: WaitingLead[]
+  maxListed?: number
+}): string {
+  const max = args.maxListed ?? 15
+  const [yyyy, mm, dd] = args.ymd.split('-')
+  const sorted = [...args.leads].sort((a, b) => b.waitingMs - a.waitingMs)
+  const lines = [
+    `🔔 *2º contato de hoje — ${args.title}*`,
+    `${dd}/${mm}/${yyyy}`,
+    '',
+    `Leads de tráfego pago que completaram o prazo de ${args.days} ${args.days === 1 ? 'dia' : 'dias'} desde a entrada e estão no 1º contato (${sorted.length}):`,
+  ]
+  for (const w of sorted.slice(0, max)) lines.push(`• ${w.name} (entrou ${formatWaiting(w.waitingMs)})`)
+  if (sorted.length > max) lines.push(`… e mais ${sorted.length - max}`)
+  lines.push('', 'Vale fazer o 2º contato com eles hoje.')
+  return lines.join('\n')
+}
