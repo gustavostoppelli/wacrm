@@ -4,6 +4,8 @@ import {
   gargaloFromNotes,
   isWithinSendWindow,
   recoveryText,
+  RECOVERY_BUTTONS,
+  RECOVERY_REPLY_HINT,
 } from './partial-lead-recovery'
 
 const MIN = 60_000
@@ -97,6 +99,17 @@ describe('recoveryText', () => {
   it('msg2 reforça o ganho do diagnóstico e msg3 se despede', () => {
     expect(recoveryText('msg2', lead)).toContain('plano do que fazer primeiro')
     expect(recoveryText('msg3', lead)).toContain('Vou parar de te chamar')
+  })
+  it('msg1 diz que o diagnóstico não foi terminado (captura antecipada)', () => {
+    expect(recoveryText('msg1', lead)).toContain('começou o diagnóstico')
+    expect(recoveryText('msg1', lead)).toContain('não chegou a terminar')
+  })
+  it('botões: dois, com título curto, e a dica 1 ou 2 sem travessão', () => {
+    expect(RECOVERY_BUTTONS.map((b) => b.title)).toEqual(['Quero agendar', 'Não tenho interesse'])
+    for (const b of RECOVERY_BUTTONS) expect(b.title.length).toBeLessThanOrEqual(20)
+    expect(RECOVERY_REPLY_HINT).toContain('1 para agendar')
+    expect(RECOVERY_REPLY_HINT).toContain('2 se não tiver interesse')
+    expect(RECOVERY_REPLY_HINT).not.toMatch(/[—–]|agência/i)
   })
   it('nenhum texto usa travessão nem a palavra agência', () => {
     for (const step of ['msg1', 'msg2', 'msg3'] as const) {

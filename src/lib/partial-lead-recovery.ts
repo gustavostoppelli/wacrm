@@ -16,7 +16,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { engineSendText } from '@/lib/flows/meta-send'
+import { engineSendInteractiveButtons, engineSendText } from '@/lib/flows/meta-send'
 import { addContactTagIfAbsent } from '@/lib/contacts/tag-write'
 import { resolveDefaultChannelForAccount } from '@/lib/whatsapp/resolve-channel'
 import { findOrCreateConversationForChannel } from '@/lib/sdr-ia/send'
@@ -121,6 +121,51 @@ export function gargaloFromNotes(notes: string | null | undefined): string {
   return m ? m[1].trim() : ''
 }
 
+/** Botões da mensagem de recuperação (título com no máximo 20 caracteres). */
+export const RECOVERY_BUTTONS = [
+  { id: 'quero_agendar', title: 'Quero agendar' },
+  { id: 'sem_interesse', title: 'Não tenho interesse' },
+]
+/** Vai junto do texto sempre: se o aparelho não mostrar os botões, a pessoa responde 1 ou 2. */
+export const RECOVERY_REPLY_HINT = 'Se preferir, responda 1 para agendar ou 2 se não tiver interesse.'
+
+/**
+ * Envia a mensagem de recuperação com dois botões. O texto leva sempre a dica "1 ou 2" e,
+ * se o canal recusar o envio interativo, cai para texto puro com a mesma dica. A IA entende
+ * o toque no botão ("Quero agendar" / "Não tenho interesse") e também 1 ou 2.
+ */
+export async function sendRecoveryMessage(args: {
+  accountId: string
+  userId: string
+  conversationId: string
+  contactId: string
+  text: string
+}): Promise<void> {
+  const body = `${args.text}
+
+${RECOVERY_REPLY_HINT}`
+  try {
+    await engineSendInteractiveButtons({
+      accountId: args.accountId,
+      userId: args.userId,
+      conversationId: args.conversationId,
+      contactId: args.contactId,
+      bodyText: body,
+      buttons: RECOVERY_BUTTONS,
+    })
+  } catch (err) {
+    console.error('[partial-lead-recovery] botões indisponíveis, enviando texto:', err)
+    await engineSendText({
+      accountId: args.accountId,
+      userId: args.userId,
+      conversationId: args.conversationId,
+      contactId: args.contactId,
+      text: body,
+      aiGenerated: true,
+    })
+  }
+}
+
 export function recoveryText(step: 'msg1' | 'msg2' | 'msg3', lead: RecoveryLead): string {
   const oi = lead.firstName ? `Oi, ${lead.firstName}!` : 'Oi!'
   // "o diagnóstico da Clínica X" / "o diagnóstico da sua empresa" (sem artigo no nome)
@@ -128,7 +173,7 @@ export function recoveryText(step: 'msg1' | 'msg2' | 'msg3', lead: RecoveryLead)
   const pain = painFor(lead.gargalo)
 
   if (step === 'msg1') {
-    const abertura = `${oi} Aqui é da Fuse Growth. Vi que você começou a marcar o diagnóstico ${daEmpresa} e não chegou a escolher o horário.`
+    const abertura = `${oi} Aqui é da Fuse Growth. Vi que você começou o diagnóstico ${daEmpresa} e não chegou a terminar.`
     const gancho = pain
       ? ` Você contou que ${pain.dor}. É exatamente isso que a gente resolve: ${pain.foco}.`
       : ' Nele a gente mostra onde o seu negócio perde venda e por onde começar.'
@@ -301,7 +346,7 @@ export async function runPartialLeadRecovery(
         contactId,
         channel.id,
       )
-      await engineSendText({
+      await sendRecoveryMessage({
         accountId,
         userId: ownerUserId,
         conversationId,
@@ -311,7 +356,6 @@ export async function runPartialLeadRecovery(
           empresa: String(contact.company ?? '').trim(),
           gargalo: gargaloFromNotes(deal.notes as string | null),
         }),
-        aiGenerated: true,
       })
       await moveSdrDealStage(db, accountId, contactId, STAGE_FOR_STEP[step])
       sent = true
