@@ -783,6 +783,7 @@
       "markAsWon": "성사로 표시",
       "markAsLost": "실패로 표시",
       "lostReasonLabel": "실패 사유",
+      "lostReasonSelect": "사유를 선택하세요...",
       "lostReasonDetailPlaceholder": "사유를 설명해 주세요...",
       "reopenDeal": "딜 재개",
       "cancel": "취소",

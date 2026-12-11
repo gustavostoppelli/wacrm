@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeLeadNotes } from './lead-notes'
+import { extractLeadName, isPlaceholderName, mergeLeadNotes } from './lead-notes'
 
 const ficha = [
   'Contato: Ana',
@@ -39,5 +39,24 @@ describe('mergeLeadNotes', () => {
   it('repetir o mesmo resumo não duplica linhas', () => {
     const once = mergeLeadNotes(ficha, 'Decisão: decide sozinha')
     expect(mergeLeadNotes(once, 'Decisão: decide sozinha')).toBe(once)
+  })
+})
+
+describe('extractLeadName / isPlaceholderName', () => {
+  it('lê o nome informado no resumo', () => {
+    expect(extractLeadName(['Nome: Maria Souza', 'Cidade: Niterói'].join('\n'))).toBe('Maria Souza')
+    expect(extractLeadName('nome completo:  Ana   Lima ')).toBe('Ana Lima')
+  })
+  it('ignora ausência, telefone e e-mail', () => {
+    expect(extractLeadName('Cidade: Niterói')).toBeNull()
+    expect(extractLeadName('Nome: +55 21 99999-8888')).toBeNull()
+    expect(extractLeadName('Nome: a@b.com')).toBeNull()
+    expect(extractLeadName(null)).toBeNull()
+  })
+  it('reconhece título de reserva', () => {
+    expect(isPlaceholderName('5521998310310')).toBe(true)
+    expect(isPlaceholderName('+55 21 99831-0310')).toBe(true)
+    expect(isPlaceholderName('Lead sem nome')).toBe(true)
+    expect(isPlaceholderName('Maria Souza')).toBe(false)
   })
 })

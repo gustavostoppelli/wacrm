@@ -5,7 +5,7 @@ import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildLeadContextBlock } from './lead-context'
-import { mergeLeadNotes } from './lead-notes'
+import { extractLeadName, isPlaceholderName, mergeLeadNotes } from './lead-notes'
 import { reconcileMeetingAt } from './meeting-date'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
@@ -549,6 +549,19 @@ async function recordQualificationNotes(
     .from('deals')
     .update({ notes: mergeLeadNotes((current?.notes as string | null) ?? null, notes) })
     .eq('id', deal.id)
+
+  // O lead disse o nome: troca o telefone/"Lead sem nome" pelo nome real no
+  // título do negócio e no contato. Nunca sobrescreve um nome já preenchido.
+  const leadName = extractLeadName(notes)
+  if (leadName) {
+    if (isPlaceholderName(deal.title)) {
+      await db.from('deals').update({ title: leadName }).eq('id', deal.id)
+    }
+    const { data: contact } = await db.from('contacts').select('name').eq('id', contactId).maybeSingle()
+    if (isPlaceholderName(contact?.name as string | null | undefined)) {
+      await db.from('contacts').update({ name: leadName }).eq('id', contactId)
+    }
+  }
 }
 
 /**

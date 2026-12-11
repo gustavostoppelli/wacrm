@@ -783,6 +783,7 @@
       "markAsWon": "Marcar como ganho",
       "markAsLost": "Marcar como perdido",
       "lostReasonLabel": "Motivo da perda",
+      "lostReasonSelect": "Selecione o motivo...",
       "lostReasonDetailPlaceholder": "Detalhe o motivo...",
       "reopenDeal": "Reabrir negócio",
       "cancel": "Cancelar",

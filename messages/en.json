@@ -783,6 +783,7 @@
       "markAsWon": "Mark as Won",
       "markAsLost": "Mark as Lost",
       "lostReasonLabel": "Loss reason",
+      "lostReasonSelect": "Select a reason...",
       "lostReasonDetailPlaceholder": "Describe the reason...",
       "reopenDeal": "Reopen deal",
       "cancel": "Cancel",

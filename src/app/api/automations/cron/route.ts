@@ -26,6 +26,7 @@ import { verifyInstagramToken } from '@/lib/instagram/graph-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { formatMeetingWhen } from '@/lib/ai/meeting-time'
 import { buildStageEntryAlert } from '@/lib/deals/stage-alert-text'
+import { formatLeadsDigest, loadLeadsDigest } from '@/lib/dashboard/leads-digest'
 import { parseEmailList, sendEmail } from '@/lib/email/resend'
 import { runPartialLeadRecovery } from '@/lib/partial-lead-recovery'
 
@@ -827,7 +828,7 @@ async function drainDailyDigest(admin: ReturnType<typeof supabaseAdmin>): Promis
 
   const { data: accounts } = await admin
     .from('accounts')
-    .select('id, owner_user_id, daily_digest_phones, daily_digest_group_jid, daily_digest_last_sent_date')
+    .select('id, owner_user_id, daily_digest_phones, daily_digest_group_jid, daily_digest_last_sent_date, feature_flags')
     .eq('daily_digest_enabled', true)
 
   if (!accounts || accounts.length === 0) return 0
@@ -859,13 +860,29 @@ async function drainDailyDigest(admin: ReturnType<typeof supabaseAdmin>): Promis
     try {
       const accountId = account.id as string
       const ownerUserId = account.owner_user_id as string
-      const [dayRows, monthRows] = await Promise.all([
-        loadTodayActivityRanking(admin, accountId, 'today'),
-        loadTodayActivityRanking(admin, accountId, 'month'),
-      ])
+      // Contas com feature_flags.daily_digest_format = 'leads' recebem o resumo
+      // de leads (quantos chegaram, quem ainda não foi contatado, consultas
+      // agendadas) em vez do ranking por vendedor.
+      const flags = (account.feature_flags ?? {}) as Record<string, unknown>
+      const leadsFormat = flags.daily_digest_format === 'leads'
+      const [dayRows, monthRows] = leadsFormat
+        ? [[], []]
+        : await Promise.all([
+            loadTodayActivityRanking(admin, accountId, 'today'),
+            loadTodayActivityRanking(admin, accountId, 'month'),
+          ])
 
       const [dd, mm, yyyy] = [today.slice(8, 10), today.slice(5, 7), today.slice(0, 4)]
-      const text = [
+      const text = leadsFormat
+        ? formatLeadsDigest({
+            title:
+              typeof flags.daily_digest_title === 'string' && flags.daily_digest_title.trim()
+                ? flags.daily_digest_title.trim()
+                : 'Resumo do dia',
+            ymd: today,
+            data: await loadLeadsDigest(admin, accountId, today),
+          })
+        : [
         `📊 *Resumo do dia — ${dd}/${mm}/${yyyy}*`,
         '',
         formatDigestSection('1º contato hoje', dayRows, 'firstContacts'),

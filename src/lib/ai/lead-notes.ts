@@ -55,3 +55,29 @@ export function mergeLeadNotes(existing: string | null | undefined, incoming: st
   }
   return [...out.filter((_, i, a) => !(i === a.length - 1 && !a[i].trim())), ...appended].join('\n')
 }
+
+/** Título/nome que é só o telefone (ou o texto de reserva) e deve ser trocado pelo nome real. */
+export function isPlaceholderName(v: string | null | undefined): boolean {
+  const t = (v ?? '').trim()
+  if (!t) return true
+  if (/^lead sem nome$/i.test(t)) return true
+  return /^[+()\d\s.-]{6,}$/.test(t)
+}
+
+/**
+ * Nome que o lead informou, lido do resumo da IA (linha "Nome: ..."). Devolve
+ * null se não houver, se parecer telefone/e-mail ou se for longo demais.
+ */
+export function extractLeadName(notes: string | null | undefined): string | null {
+  for (const line of (notes ?? '').split(/\r?\n/)) {
+    const f = splitField(line.trim())
+    if (!f || !f.value) continue
+    const key = normKey(f.key)
+    if (key !== 'nome' && key !== 'nome completo' && key !== 'nome do lead' && key !== 'nome do paciente') continue
+    const value = f.value.replace(/\s+/g, ' ').trim()
+    if (value.length < 2 || value.length > 80) continue
+    if (isPlaceholderName(value) || value.includes('@')) continue
+    return value
+  }
+  return null
+}

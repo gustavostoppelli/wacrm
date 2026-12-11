@@ -123,7 +123,7 @@ export function DealForm({
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lostReasonPrompt, setLostReasonPrompt] = useState(false);
-  const [lostReason, setLostReason] = useState<string>(LOST_REASONS[0]);
+  const [lostReason, setLostReason] = useState<string>("");
   const [lostReasonDetail, setLostReasonDetail] = useState("");
 
   // Reset the form fields every time the sheet opens or its input
@@ -134,7 +134,7 @@ export function DealForm({
     if (!open) return;
     setConfirmDelete(false);
     setLostReasonPrompt(false);
-    setLostReason(LOST_REASONS[0]);
+    setLostReason("");
     setLostReasonDetail("");
     setCreatingContact(false);
     setNewContactName("");
@@ -771,6 +771,9 @@ export function DealForm({
                       onChange={(e) => setLostReason(e.target.value)}
                       className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
                     >
+                      <option value="" disabled>
+                        {t("lostReasonSelect")}
+                      </option>
                       {LOST_REASONS.map((r) => (
                         <option key={r} value={r}>
                           {r}
@@ -796,6 +799,7 @@ export function DealForm({
                       </Button>
                       <Button
                         type="button"
+                        disabled={!lostReason}
                         onClick={() => {
                           setLostReasonPrompt(false);
                           handleStatusChange("lost", { lostReason, lostReasonDetail });

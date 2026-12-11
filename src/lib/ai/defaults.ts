@@ -174,6 +174,7 @@ export function buildSystemPrompt(args: {
     )
     parts.push(
       `Whenever you hand off to a human (${HANDOFF_SENTINEL}), confirm a meeting ([[MEETING: ...]]), or schedule a reactivation ([[REACTIVATE: ...]]), also end your reply with a tag summarizing everything you've learned about this lead in this conversation so far, one field per line: [[NOTES: Field 1: value 1\nField 2: value 2\n...]]. Only include fields actually discussed — never invent one. This lets a human read a clean summary instead of the raw chat log. This tag is stripped before the customer sees it.`,
+      `As soon as the customer tells you their name, end that reply with [[NOTES: Nome: <name as they wrote it>]] too (the "Nome" field exactly), so the lead's card is named after them instead of their phone number.`,
     )
   }
 
