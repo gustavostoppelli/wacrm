@@ -7,6 +7,7 @@ import {
 } from './types'
 import {
   CLOSE_SENTINEL,
+  OFF_ICP_SENTINEL,
   HANDOFF_SENTINEL,
   MEETING_SENTINEL_RE,
   NOTES_SENTINEL_RE,
@@ -75,8 +76,10 @@ export function parseGeneration(
 ): GenerateResult {
   const handoff = raw.includes(HANDOFF_SENTINEL)
   let text = raw.split(HANDOFF_SENTINEL).join('')
-  const closed = text.includes(CLOSE_SENTINEL)
-  if (closed) text = text.split(CLOSE_SENTINEL).join('')
+  const offIcp = text.includes(OFF_ICP_SENTINEL)
+  if (offIcp) text = text.split(OFF_ICP_SENTINEL).join('')
+  const closed = offIcp || text.includes(CLOSE_SENTINEL)
+  if (text.includes(CLOSE_SENTINEL)) text = text.split(CLOSE_SENTINEL).join('')
 
   const meetingMatch = text.match(MEETING_SENTINEL_RE)
   let meetingNote: string | null = null
@@ -144,6 +147,7 @@ export function parseGeneration(
     reactivateReason,
     usage,
     ...(closed && { closed: true }),
+    ...(offIcp && { offIcp: true }),
     ...(tags.length > 0 && { tags }),
   }
 }

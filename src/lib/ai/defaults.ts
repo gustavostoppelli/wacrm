@@ -88,6 +88,13 @@ export const TAG_SENTINEL_RE = /\[\[TAG:\s*([^\]]*)\]\]/gi
  */
 export const CLOSE_SENTINEL = '[[CLOSE]]'
 
+/**
+ * O modelo encerra um lead fora do perfil com esta tag (além do texto de
+ * encerramento). Equivale a [[CLOSE]] e, em seguida, o servidor envia a 2ª
+ * mensagem (post do Instagram) ~5 min depois. Ver lib/off-icp-followup.ts.
+ */
+export const OFF_ICP_SENTINEL = '[[FORA_ICP]]'
+
 export const REACTIVATE_SENTINEL_RE =
   /\[\[REACTIVATE:\s*([^\]|]+?)(?:\s*\|\s*([^\]]*))?\]\]/i
 

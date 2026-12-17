@@ -124,6 +124,8 @@ export interface GenerateResult {
    *  tag. Suppresses the automatic follow-up nudge. Only present when
    *  true. */
   closed?: boolean
+  /** True quando o modelo encerrou um lead fora do perfil ([[FORA_ICP]]); implica `closed`. */
+  offIcp?: boolean
   /** Deal tag names requested via inline [[TAG: ...]] tags this turn.
    *  Only present when at least one was given. */
   tags?: string[]

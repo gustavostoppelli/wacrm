@@ -34,6 +34,7 @@ import {
 } from '@/lib/dashboard/leads-digest'
 import { parseEmailList, sendEmail } from '@/lib/email/resend'
 import { runPartialLeadRecovery } from '@/lib/partial-lead-recovery'
+import { runOffIcpPostDrain } from '@/lib/off-icp-followup'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -121,6 +122,7 @@ export async function GET(request: Request) {
   const secondContactAlertsSent = await drainSecondContactAlert(admin)
   const sdrIaProcessed = await drainSdrIa(admin)
   const partialRecoverySent = await drainPartialLeadRecovery(admin)
+  const offIcpPostsSent = await drainOffIcpPosts(admin)
   const instagramDisconnected = await checkInstagramConnections(admin)
   const meetingReconciliation = await reconcileMeetingIntentsOnce(admin)
 
@@ -138,6 +140,7 @@ export async function GET(request: Request) {
     second_contact_alerts_sent: secondContactAlertsSent,
     sdr_ia_processed: sdrIaProcessed,
     partial_lead_recovery_sent: partialRecoverySent,
+    off_icp_posts_sent: offIcpPostsSent,
     instagram_connections_disconnected: instagramDisconnected,
     meeting_reconciliation: meetingReconciliation,
   })
@@ -783,6 +786,24 @@ async function drainPartialLeadRecovery(admin: ReturnType<typeof supabaseAdmin>)
       if (didSend) sent++
     } catch (err) {
       console.error('[partial-lead-recovery] pass failed:', account.id, err)
+    }
+  }
+  return sent
+}
+
+/** 2ª mensagem (post do Instagram) para leads fora do perfil, ~5 min após o encerramento. */
+async function drainOffIcpPosts(admin: ReturnType<typeof supabaseAdmin>): Promise<number> {
+  const { data: accounts } = await admin.from('accounts').select('id, owner_user_id')
+  let sent = 0
+  for (const account of accounts ?? []) {
+    try {
+      sent += await runOffIcpPostDrain(admin, {
+        accountId: account.id as string,
+        ownerUserId: account.owner_user_id as string,
+        now: new Date(),
+      })
+    } catch (err) {
+      console.error('[off-icp-followup] pass failed:', account.id, err)
     }
   }
   return sent

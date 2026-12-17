@@ -16,6 +16,7 @@ import { isWithinBusinessHours, nextBusinessHourStart } from './business-hours'
 import { getSdrIaConfig } from '@/lib/sdr-ia/config'
 import { buildSdrLeadContextBlock, moveSdrDealStage } from '@/lib/sdr-ia/cadence'
 import { findOpenDealForContact } from '@/lib/deals/find-or-create-open-deal'
+import { markOffIcpPostPending } from '@/lib/off-icp-followup'
 import { resolveTagNames } from '@/lib/deals/tags'
 import { ensureMeetingScheduled } from './meeting-scheduling'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -194,7 +195,7 @@ ${extraLeadContext}`
       timezone: config.businessHoursTimezone,
     })
 
-    const { text, handoff, meetingNote, meetingAt, meetingEmail, notes, tags, reactivateAt, reactivateReason, closed, usage } =
+    const { text, handoff, meetingNote, meetingAt, meetingEmail, notes, tags, reactivateAt, reactivateReason, closed, offIcp, usage } =
       await generateReply({ config, systemPrompt, messages })
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
@@ -311,6 +312,13 @@ ${extraLeadContext}`
             sendAt: clampToBusinessHours(new Date(Date.now() + 4 * 60 * 60_000), config),
             lastOutboundAt: new Date(),
           })
+        }
+        // Lead fora do perfil encerrado com carinho: marca para o cron mandar a
+        // 2ª mensagem (post do Instagram) daqui a alguns minutos.
+        if (offIcp) {
+          await markOffIcpPostPending(db, { accountId, contactId, ownerUserId: configOwnerUserId }).catch((e) =>
+            console.error('[ai auto-reply] off-icp post not scheduled:', e),
+          )
         }
       } // else: lost the per-conversation cap race — skip the send, but
         // still run the shared block below (meeting/notes/reactivation).
